@@ -69,6 +69,9 @@ def create_app(config_class=Config):
     app.register_blueprint(simulation_bp, url_prefix='/api/simulation')
     app.register_blueprint(report_bp, url_prefix='/api/report')
     
+    from .api.image_review import bp as image_review_bp
+    app.register_blueprint(image_review_bp, url_prefix='/api/image-review')
+
     # Health check
     @app.route('/health')
     def health():

@@ -47,6 +47,10 @@ class Config:
     LLM_MODEL_NAME = os.environ.get('LLM_MODEL_NAME', 'gpt-4o-mini')
     LLM_PROVIDER = os.environ.get('LLM_PROVIDER', '')  # 'openai', 'anthropic', 'codex-cli'
 
+    IMAGE_REVIEW_ENABLED = _get_bool_env("MIROFISH_IMAGE_REVIEW_ENABLED", False)
+    IMAGE_REVIEW_MODEL = os.environ.get("MIROFISH_IMAGE_REVIEW_MODEL", "gpt-4o-mini")
+    MIROFISH_API_KEY = os.environ.get("MIROFISH_API_KEY", "")
+
     # Graph database config (KuzuDB - local embedded graph database)
     GRAPH_DB_PATH = os.environ.get('GRAPH_DB_PATH', os.path.join(os.path.dirname(__file__), '../data/graphdb'))
 
