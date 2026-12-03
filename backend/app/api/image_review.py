@@ -17,6 +17,12 @@ MAX_PIXELS = 24_000_000
 MAX_IMAGES = 2
 _gate = BoundedSemaphore(2)
 IAP_ISSUER = "https://cloud.google.com/iap"
+def _iap_denied(reason):
+    if current_app.config.get("IMAGE_REVIEW_IAP_AUDIENCE"):
+        current_app.logger.warning("image_review_iap_denied reason=%s", reason)
+    return False
+
+
 _IAP_KEYS = jwt.PyJWKClient("https://www.gstatic.com/iap/verify/public_key-jwk", timeout=4)
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 PROMPT = """你是台灣的平面設計審稿者。分析附圖排版，不做銷售推銷。
@@ -35,20 +41,32 @@ def _verified_iap():
     audience = current_app.config.get("IMAGE_REVIEW_IAP_AUDIENCE")
     email = current_app.config.get("IMAGE_REVIEW_IAP_EMAIL")
     assertion = request.headers.get("X-Goog-IAP-JWT-Assertion", "")
-    if not audience or not email or not 0 < len(assertion) <= 8192:
+    if not audience or not email:
         return False
+    if not 0 < len(assertion) <= 8192:
+        return _iap_denied("missing_or_oversized_assertion")
     try:
         if jwt.get_unverified_header(assertion).get("alg") != "ES256":
-            return False
+            return _iap_denied("unexpected_algorithm")
         key = _IAP_KEYS.get_signing_key_from_jwt(assertion)
         data = jwt.decode(assertion, key.key, algorithms=["ES256"], audience=audience,
                           issuer=IAP_ISSUER, leeway=30,
                           options={"require": ["exp", "iat", "aud", "iss", "sub", "email"],
                                    "strict_aud": True})
-        return (data["exp"] - data["iat"] <= 660 and bool(data["sub"])
-                and data["email"] == email)
-    except (jwt.PyJWTError, TypeError, ValueError, OSError):
-        return False
+        if data["exp"] - data["iat"] > 660 or not data["sub"]:
+            return _iap_denied("invalid_lifetime_or_subject")
+        if data["email"].casefold() != email.casefold():
+            return _iap_denied("account_mismatch")
+        return True
+    except jwt.InvalidAudienceError:
+        # The signature is already checked by PyJWT. Record only a Cloud Run resource path.
+        claim = jwt.decode(assertion, options={"verify_signature":False}).get("aud")
+        import re
+        if isinstance(claim,str) and re.fullmatch(r"/?projects/[0-9]+/(?:locations|regions)/[a-z0-9-]+/services/[a-z0-9-]+",claim):
+            return _iap_denied("audience_mismatch:"+claim)
+        return _iap_denied("audience_mismatch")
+    except (jwt.PyJWTError, TypeError, ValueError, OSError) as exc:
+        return _iap_denied(type(exc).__name__)
 
 
 def _allowed_context():
@@ -67,7 +85,7 @@ def _allowed_context():
         if host not in LOOPBACK and parts.netloc != request.host:
             return False
     if request.headers.get("Sec-Fetch-Site") == "cross-site":
-        return False
+        return _iap_denied("cross_site")
     if host in LOOPBACK and request.remote_addr in LOOPBACK:
         return True
     if _verified_iap():
@@ -136,7 +154,10 @@ def _validate(body, count):
 
 @bp.get("/status")
 def status():
-    return {"success": True, "data": {"enabled": bool(_enabled() and _allowed_context())}}
+    enabled = bool(_enabled())
+    if not enabled:
+        _iap_denied("feature_not_configured")
+    return {"success": True, "data": {"enabled": bool(enabled and _allowed_context())}}, 200, {"Cache-Control": "no-store"}
 
 @bp.post("/analyze")
 def analyze():
