@@ -83,10 +83,19 @@ export async function prepareLayoutReport({images=[],...options}) {
   }
   return buildLayoutReportDocument({...options,figures,assetWarning:failed?'有 '+failed+' 張圖片無法讀取，未補造圖像；其餘圖文仍可查閱。':''})
 }
-export function downloadPreparedReport(html,id) {
+export function layoutReportFilename(title, date='') {
+  const cleaned=String(title || '').normalize('NFC')
+    .replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g,' ')
+    .replace(/\s+/g,' ').replace(/^[ .]+|[ .]+$/g,'')
+  const safe=Array.from(cleaned).slice(0,56).join('').replace(/[ .]+$/,'') || '未命名調研'
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(String(date))?.[0]
+  return safe + '_MiroFish 結案報告' + (day ? '_'+day : '') + '.html'
+}
+export function downloadPreparedReport(html,title,date) {
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
-  const a=document.createElement('a');a.href=url;a.download='MiroFish_圖文結案報告_'+String(id||'').replace(/[^\w-]/g,'')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+  const a=document.createElement('a');a.href=url;a.download=layoutReportFilename(title,date)
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 export async function downloadLayoutReport(options) {
-  downloadPreparedReport(await prepareLayoutReport(options),options.reportId)
+  downloadPreparedReport(await prepareLayoutReport(options),options.title,options.completedAt)
 }

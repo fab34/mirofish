@@ -1339,6 +1339,7 @@ Return the sub-question list in JSON format."""
         INTERVIEW_PROMPT_PREFIX = (
             "You are being interviewed. Please draw on your persona, all past memories, and actions "
             "to answer the following questions directly in plain text.\n"
+            "請用台灣繁體中文回答，保留 'Question X:' 作為系統分段標記。不要假裝真人受訪。\n"
             "Response requirements:\n"
             "1. Answer directly in natural language; do not call any tools\n"
             "2. Do not return JSON format or tool call format\n"
@@ -1676,14 +1677,14 @@ Please generate 3-5 interview questions."""
         """Generate interview summary"""
 
         if not interviews:
-            return "No interviews were completed"
+            return "這輪沒有完成的模擬訪談。"
 
         # Collect all interview content
         interview_texts = []
         for interview in interviews:
             interview_texts.append(f"[{interview.agent_name} ({interview.agent_role})]\n{interview.response[:500]}")
 
-        system_prompt = """You are a professional news editor. Based on responses from multiple interviewees, generate an interview summary.
+        system_prompt = """你是使用台灣繁體中文的研究編輯。請用台灣繁體中文寫摘要，只整理以下已存在的模擬訪談，不可把它寫成真人受訪或猜測參與度、支持率。不足以建立共識就直說。You may only use the interview evidence supplied below.
 
 Summary requirements:
 1. Distill the main viewpoints from each party
@@ -1720,4 +1721,4 @@ Please generate an interview summary."""
         except Exception as e:
             logger.warning(f"Failed to generate interview summary: {e}")
             # Fallback: simple concatenation
-            return f"A total of {len(interviews)} interviewees were interviewed, including: " + ", ".join([i.agent_name for i in interviews])
+            return f"這輪取得 {len(interviews)} 筆模擬訪談；摘要暫不可用，請參考逐筆回覆。"

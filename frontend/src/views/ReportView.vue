@@ -37,7 +37,7 @@
 
     <section v-if="showFinished && reportHtml" class="finished-reader" aria-label="完整結案報告">
       <div class="reader-toolbar">
-        <button type="button" class="primary-report" @click="downloadPreparedReport(reportHtml, currentReportId)">下載完整 HTML</button>
+        <button type="button" class="primary-report" @click="downloadPreparedReport(reportHtml, reportFilenameTitle, reportFilenameDate)">下載完整 HTML</button>
         <button type="button" @click="router.push({name: 'Interaction', params: {reportId: currentReportId}})">開始後續提問</button>
       </div>
       <iframe title="完整結案報告正文" sandbox :srcdoc="viewerHtml"></iframe>
@@ -97,6 +97,8 @@ const currentReportId = ref(route.params.reportId)
 const simulationId = ref(null)
 const evidenceProjectId = ref(null)
 const reportHtml = ref('')
+const reportFilenameTitle = ref('')
+const reportFilenameDate = ref('')
 const showFinished = ref(false)
 // Relative fragment links otherwise resolve against the hosting app, not srcdoc.
 const viewerHtml = computed(() => reportHtml.value.replace("<head>", "<head><base href=\"about:srcdoc\">"))
@@ -204,6 +206,8 @@ const loadReportData = async () => {
           images, run:run || {}, imageProject:imageProject.value,
           completedAt:reportData.completed_at, reportId:currentReportId.value})
         if(token!==loadSequence)return
+        reportFilenameTitle.value = reportData.outline?.title || projectData.value?.name || ''
+        reportFilenameDate.value = reportData.completed_at || ''
         reportHtml.value = doc
         showFinished.value = true
       }
@@ -245,6 +249,8 @@ watch(() => route.params.reportId, (newId) => {
     projectData.value = null
     simulationId.value = null
     reportHtml.value = ''
+    reportFilenameTitle.value = ''
+    reportFilenameDate.value = ''
     showFinished.value = false
     currentStatus.value = 'processing'
     loadReportData()

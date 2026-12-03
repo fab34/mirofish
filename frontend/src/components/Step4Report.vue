@@ -13,6 +13,12 @@
             </div>
             <h1 class="main-title">{{ reportOutline.title }}</h1>
             <p class="sub-title">{{ reportOutline.summary }}</p>
+            <div class="device-tw-controls">
+              <button v-if="deviceCanTranslate && !deviceTranslator" type="button" :disabled="deviceStartBusy" @click="enableDeviceTranslation">
+                {{ deviceStartBusy ? '正在準備裝置翻譯…' : '在這台裝置翻譯舊英文內容' }}
+              </button>
+              <p v-if="deviceTranslationNote" role="status">{{ deviceTranslationNote }}</p>
+            </div>
             <div class="header-divider"></div>
           </div>
 
@@ -179,10 +185,10 @@
 
                   <!-- Planning -->
                   <template v-if="log.action === 'planning_start'">
-                    <div class="status-message planning">{{ log.details?.message }}</div>
+                    <div class="status-message planning">{{ twGenerated(log.details?.message) }}</div>
                   </template>
                   <template v-if="log.action === 'planning_complete'">
-                    <div class="status-message success">{{ log.details?.message }}</div>
+                    <div class="status-message success">{{ twGenerated(log.details?.message) }}</div>
                     <div class="outline-badge" v-if="log.details?.outline">
                       {{ log.details.outline.sections?.length || 0 }} 個預計章節
                     </div>
@@ -392,11 +398,84 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted, nextTick, h, reactive } from 'vue'
+import { ref, shallowRef, computed, watch, onMounted, onUnmounted, nextTick, h, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { getAgentLog, getConsoleLog, getReport } from '../api/report'
 
 const router = useRouter()
+// Stored source text remains available behind the original-result control.
+const twControlWords = value => String(value ?? '')
+  .replace(/\[Twitter Platform Response\]/gi,'【資訊廣場回覆】')
+  .replace(/\[Reddit Platform Response\]/gi,'【主題社群回覆】')
+  .replace(/\bQuestion\s*(\d+)\s*:/gi,'第 $1 題：')
+  .replace(/Starting report outline planning/gi,'正在規劃大綱')
+  .replace(/Outline planning completed/gi,'大綱規劃完成')
+const deviceCanTranslate = typeof globalThis.Translator?.create === 'function'
+const deviceTranslator = shallowRef(null)
+const deviceStartBusy = ref(false)
+const deviceTranslationNote = ref('')
+const deviceCache = ref(new Map())
+const deviceQueue = new Set()
+let deviceBusy = false
+let deviceEnded = false
+async function enableDeviceTranslation() {
+  if (!deviceCanTranslate || deviceStartBusy.value || deviceTranslator.value) return
+  deviceStartBusy.value = true
+  deviceTranslationNote.value = '準備英文轉繁中語言套件；報告文字不會上傳。'
+  try {
+    const instance = await globalThis.Translator.create({
+      sourceLanguage: 'en', targetLanguage: 'zh-Hant',
+      monitor(m) { m.addEventListener('downloadprogress', e => {
+        if (e.total > 0) deviceTranslationNote.value = '正在準備語言套件：' + Math.round(e.loaded / e.total * 100) + '％'
+      }) }
+    })
+    if (deviceEnded) { instance.destroy?.(); return }
+    deviceTranslator.value = instance
+    deviceTranslationNote.value = '已開啟裝置內翻譯。原始結果仍可查閱。'
+  } catch {
+    deviceTranslationNote.value = '此瀏覽器暫時無法準備繁中翻譯；仍可查看原始結果。'
+  } finally { deviceStartBusy.value = false }
+}
+async function translateOnDevice() {
+  if (deviceBusy || deviceEnded || !deviceTranslator.value) return
+  deviceBusy = true
+  try {
+    while (deviceQueue.size && !deviceEnded) {
+      const text = [...deviceQueue][0]
+      let output='這筆舊資料暫時無法翻譯，可查看原始結果。'
+      try {
+        const value = await deviceTranslator.value.translate(text)
+        if (/\p{Script=Han}/u.test(value)) output = value.replace(/鏈接/g,'連結').replace(/反饋/g,'回饋')
+      } catch { /* Keep raw archives separate and untouched. */ }
+      if (deviceEnded) break
+      const replacement=new Map(deviceCache.value)
+      replacement.set(text,output)
+      while(replacement.size>160)replacement.delete(replacement.keys().next().value)
+      deviceCache.value=replacement
+      deviceQueue.delete(text)
+    }
+  } finally { deviceBusy = false }
+}
+const twGenerated = raw => {
+  const text = twControlWords(raw)
+  const english = text.match(/\b[A-Za-z]{2,}\b/g) || []
+  const han = text.match(/\p{Script=Han}/gu) || []
+  if (english.length < 3 || english.length*2.5 < han.length) return text
+  if (!deviceTranslator.value) return deviceCanTranslate
+    ? '這筆舊資料有英文原文。可開啟裝置翻譯或查看原始結果。'
+    : '這筆舊資料有英文原文，可點「原始結果」查看。'
+  const key=text.length>2600 ? text.slice(0,2599)+'…' : text
+  if(deviceCache.value.has(key))return deviceCache.value.get(key)
+  if(deviceQueue.size<80)deviceQueue.add(key)
+  queueMicrotask(translateOnDevice)
+  return '正在這台裝置翻譯成繁中…'
+}
+onUnmounted(()=>{
+  deviceEnded=true
+  deviceQueue.clear()
+  deviceTranslator.value?.destroy?.()
+})
+
 
 const props = defineProps({
   reportId: String,
@@ -497,7 +576,7 @@ const isLogCollapsed = (log) => {
 // Tool configurations with display names and colors
 const toolConfig = {
   'insight_forge': {
-    name: 'Deep Insight',
+    name: '深入檢索',
     color: 'purple',
     icon: 'lightbulb' // Lightbulb icon - represents insight
   },
@@ -517,7 +596,7 @@ const toolConfig = {
     icon: 'zap' // Lightning icon - represents speed
   },
   'get_graph_statistics': {
-    name: 'Graph Stats',
+    name: '圖譜統計',
     color: 'cyan',
     icon: 'chart' // Chart icon - represents statistics
   },
@@ -976,37 +1055,37 @@ const InsightDisplay = {
       if (length >= 1000) {
         return `${(length / 1000).toFixed(1)}k chars`
       }
-      return `${length} chars`
+      return `${length} 字`
     }
     
     return () => h('div', { class: 'insight-display' }, [
       // Header Section - like interview header
       h('div', { class: 'insight-header' }, [
         h('div', { class: 'header-main' }, [
-          h('div', { class: 'header-title' }, 'Deep Insight'),
+          h('div', { class: 'header-title' }, '深入檢索'),
           h('div', { class: 'header-stats' }, [
             h('span', { class: 'stat-item' }, [
               h('span', { class: 'stat-value' }, props.result.stats.facts || props.result.facts.length),
-              h('span', { class: 'stat-label' }, 'Facts')
+              h('span', { class: 'stat-label' }, '筆記錄')
             ]),
             h('span', { class: 'stat-divider' }, '/'),
             h('span', { class: 'stat-item' }, [
               h('span', { class: 'stat-value' }, props.result.stats.entities || props.result.entities.length),
-              h('span', { class: 'stat-label' }, 'Entities')
+              h('span', { class: 'stat-label' }, '類實體')
             ]),
             h('span', { class: 'stat-divider' }, '/'),
             h('span', { class: 'stat-item' }, [
               h('span', { class: 'stat-value' }, props.result.stats.relationships || props.result.relations.length),
-              h('span', { class: 'stat-label' }, 'Relations')
+              h('span', { class: 'stat-label' }, '項關聯')
             ]),
             props.resultLength && h('span', { class: 'stat-divider' }, '·'),
             props.resultLength && h('span', { class: 'stat-size' }, formatSize(props.resultLength))
           ])
         ]),
-        props.result.query && h('div', { class: 'header-topic' }, props.result.query),
+        props.result.query && h('div', { class: 'header-topic' }, twGenerated(props.result.query)),
         props.result.simulationRequirement && h('div', { class: 'header-scenario' }, [
-          h('span', { class: 'scenario-label' }, 'Prediction Scenario: '),
-          h('span', { class: 'scenario-text' }, props.result.simulationRequirement)
+          h('span', { class: 'scenario-label' }, '模擬情境：'),
+          h('span', { class: 'scenario-text' }, twGenerated(props.result.simulationRequirement))
         ])
       ]),
       
@@ -1016,25 +1095,25 @@ const InsightDisplay = {
           class: ['insight-tab', { active: activeTab.value === 'facts' }],
           onClick: () => { activeTab.value = 'facts' }
         }, [
-          h('span', { class: 'tab-label' }, `Key Memory (${props.result.facts.length})`)
+          h('span', { class: 'tab-label' }, `關鍵記錄（${props.result.facts.length})`)
         ]),
         h('button', {
           class: ['insight-tab', { active: activeTab.value === 'entities' }],
           onClick: () => { activeTab.value = 'entities' }
         }, [
-          h('span', { class: 'tab-label' }, `Core Entities (${props.result.entities.length}）`)
+          h('span', { class: 'tab-label' }, `主要人物與事物（${props.result.entities.length}）`)
         ]),
         h('button', {
           class: ['insight-tab', { active: activeTab.value === 'relations' }],
           onClick: () => { activeTab.value = 'relations' }
         }, [
-          h('span', { class: 'tab-label' }, `Relation Chains (${props.result.relations.length})`)
+          h('span', { class: 'tab-label' }, `關聯脈絡（${props.result.relations.length})`)
         ]),
         props.result.subQueries.length > 0 && h('button', {
           class: ['insight-tab', { active: activeTab.value === 'subqueries' }],
           onClick: () => { activeTab.value = 'subqueries' }
         }, [
-          h('span', { class: 'tab-label' }, `Sub-queries (${props.result.subQueries.length})`)
+          h('span', { class: 'tab-label' }, `延伸問題（${props.result.subQueries.length})`)
         ])
       ]),
       
@@ -1043,48 +1122,48 @@ const InsightDisplay = {
         // Facts Tab
         activeTab.value === 'facts' && props.result.facts.length > 0 && h('div', { class: 'facts-panel' }, [
           h('div', { class: 'panel-header' }, [
-            h('span', { class: 'panel-title' }, 'Latest Key Facts from Temporal Memory'),
+            h('span', { class: 'panel-title' }, '關鍵模擬記錄'),
             h('span', { class: 'panel-count' }, `共 ${props.result.facts.length} 筆`)
           ]),
           h('div', { class: 'facts-list' },
             (expandedFacts.value ? props.result.facts : props.result.facts.slice(0, INITIAL_SHOW_COUNT)).map((fact, i) => 
               h('div', { class: 'fact-item', key: i }, [
                 h('span', { class: 'fact-number' }, i + 1),
-                h('div', { class: 'fact-content' }, fact)
+                h('div', { class: 'fact-content' }, twGenerated(fact))
               ])
             )
           ),
           props.result.facts.length > INITIAL_SHOW_COUNT && h('button', {
             class: 'expand-btn',
             onClick: () => { expandedFacts.value = !expandedFacts.value }
-          }, expandedFacts.value ? `Collapse ▲` : `Show all ${props.result.facts.length} ▼`)
+          }, expandedFacts.value ? `收合 ▲` : `顯示全部 ${props.result.facts.length} 筆 ▼`)
         ]),
         
         // Entities Tab
         activeTab.value === 'entities' && props.result.entities.length > 0 && h('div', { class: 'entities-panel' }, [
           h('div', { class: 'panel-header' }, [
-            h('span', { class: 'panel-title' }, 'Core Entities'),
+            h('span', { class: 'panel-title' }, '主要人物與事物'),
             h('span', { class: 'panel-count' }, `共 ${props.result.entities.length} 筆`)
           ]),
           h('div', { class: 'entities-grid' },
             (expandedEntities.value ? props.result.entities : props.result.entities.slice(0, 12)).map((entity, i) => 
               h('div', { class: 'entity-tag', key: i, title: entity.summary || '' }, [
                 h('span', { class: 'entity-name' }, entity.name),
-                h('span', { class: 'entity-type' }, entity.type),
-                entity.relatedFactsCount > 0 && h('span', { class: 'entity-fact-count' }, `${entity.relatedFactsCount} facts`)
+                h('span', { class: 'entity-type' }, twGenerated(entity.type)),
+                entity.relatedFactsCount > 0 && h('span', { class: 'entity-fact-count' }, `${entity.relatedFactsCount} 筆記錄`)
               ])
             )
           ),
           props.result.entities.length > 12 && h('button', {
             class: 'expand-btn',
             onClick: () => { expandedEntities.value = !expandedEntities.value }
-          }, expandedEntities.value ? `Collapse ▲` : `Show all ${props.result.entities.length} ▼`)
+          }, expandedEntities.value ? `收合 ▲` : `顯示全部 ${props.result.entities.length} 筆 ▼`)
         ]),
         
         // Relations Tab
         activeTab.value === 'relations' && props.result.relations.length > 0 && h('div', { class: 'relations-panel' }, [
           h('div', { class: 'panel-header' }, [
-            h('span', { class: 'panel-title' }, 'Relation Chains'),
+            h('span', { class: 'panel-title' }, '關聯脈絡'),
             h('span', { class: 'panel-count' }, `共 ${props.result.relations.length} 筆`)
           ]),
           h('div', { class: 'relations-list' },
@@ -1093,7 +1172,7 @@ const InsightDisplay = {
                 h('span', { class: 'rel-source' }, rel.source),
                 h('span', { class: 'rel-arrow' }, [
                   h('span', { class: 'rel-line' }),
-                  h('span', { class: 'rel-label' }, rel.relation),
+                  h('span', { class: 'rel-label' }, twGenerated(rel.relation)),
                   h('span', { class: 'rel-line' })
                 ]),
                 h('span', { class: 'rel-target' }, rel.target)
@@ -1103,29 +1182,29 @@ const InsightDisplay = {
           props.result.relations.length > INITIAL_SHOW_COUNT && h('button', {
             class: 'expand-btn',
             onClick: () => { expandedRelations.value = !expandedRelations.value }
-          }, expandedRelations.value ? `Collapse ▲` : `Show all ${props.result.relations.length} ▼`)
+          }, expandedRelations.value ? `收合 ▲` : `顯示全部 ${props.result.relations.length} 筆 ▼`)
         ]),
         
         // Sub-queries Tab
         activeTab.value === 'subqueries' && props.result.subQueries.length > 0 && h('div', { class: 'subqueries-panel' }, [
           h('div', { class: 'panel-header' }, [
-            h('span', { class: 'panel-title' }, 'Drift Query Generated Sub-questions'),
+            h('span', { class: 'panel-title' }, '延伸查找問題'),
             h('span', { class: 'panel-count' }, `共 ${props.result.subQueries.length} 筆`)
           ]),
           h('div', { class: 'subqueries-list' },
             props.result.subQueries.map((sq, i) => 
               h('div', { class: 'subquery-item', key: i }, [
                 h('span', { class: 'subquery-number' }, `Q${i + 1}`),
-                h('div', { class: 'subquery-text' }, sq)
+                h('div', { class: 'subquery-text' }, twGenerated(sq))
               ])
             )
           )
         ]),
         
         // Empty state
-        activeTab.value === 'facts' && props.result.facts.length === 0 && h('div', { class: 'empty-state' }, 'No key memory available'),
-        activeTab.value === 'entities' && props.result.entities.length === 0 && h('div', { class: 'empty-state' }, 'No core entities available'),
-        activeTab.value === 'relations' && props.result.relations.length === 0 && h('div', { class: 'empty-state' }, 'No relation chains available')
+        activeTab.value === 'facts' && props.result.facts.length === 0 && h('div', { class: 'empty-state' }, '目前沒有關鍵記錄'),
+        activeTab.value === 'entities' && props.result.entities.length === 0 && h('div', { class: 'empty-state' }, '目前沒有主要人物或事物'),
+        activeTab.value === 'relations' && props.result.relations.length === 0 && h('div', { class: 'empty-state' }, '目前沒有關聯脈絡')
       ])
     ])
   }
@@ -1147,7 +1226,7 @@ const PanoramaDisplay = {
       if (length >= 1000) {
         return `${(length / 1000).toFixed(1)}k chars`
       }
-      return `${length} chars`
+      return `${length} 字`
     }
     
     return () => h('div', { class: 'panorama-display' }, [
@@ -1158,18 +1237,18 @@ const PanoramaDisplay = {
           h('div', { class: 'header-stats' }, [
             h('span', { class: 'stat-item' }, [
               h('span', { class: 'stat-value' }, props.result.stats.nodes),
-              h('span', { class: 'stat-label' }, 'Nodes')
+              h('span', { class: 'stat-label' }, '圖譜節點')
             ]),
             h('span', { class: 'stat-divider' }, '/'),
             h('span', { class: 'stat-item' }, [
               h('span', { class: 'stat-value' }, props.result.stats.edges),
-              h('span', { class: 'stat-label' }, 'Edges')
+              h('span', { class: 'stat-label' }, '項關係')
             ]),
             props.resultLength && h('span', { class: 'stat-divider' }, '·'),
             props.resultLength && h('span', { class: 'stat-size' }, formatSize(props.resultLength))
           ])
         ]),
-        props.result.query && h('div', { class: 'header-topic' }, props.result.query)
+        props.result.query && h('div', { class: 'header-topic' }, twGenerated(props.result.query))
       ]),
       
       // Tab Navigation
@@ -1206,14 +1285,14 @@ const PanoramaDisplay = {
             (expandedActive.value ? props.result.activeFacts : props.result.activeFacts.slice(0, INITIAL_SHOW_COUNT)).map((fact, i) => 
               h('div', { class: 'fact-item active', key: i }, [
                 h('span', { class: 'fact-number' }, i + 1),
-                h('div', { class: 'fact-content' }, fact)
+                h('div', { class: 'fact-content' }, twGenerated(fact))
               ])
             )
-          ) : h('div', { class: 'empty-state' }, 'No active memory available'),
+          ) : h('div', { class: 'empty-state' }, '目前沒有相關記錄'),
           props.result.activeFacts.length > INITIAL_SHOW_COUNT && h('button', {
             class: 'expand-btn',
             onClick: () => { expandedActive.value = !expandedActive.value }
-          }, expandedActive.value ? `Collapse ▲` : `Show all ${props.result.activeFacts.length} ▼`)
+          }, expandedActive.value ? `收合 ▲` : `顯示全部 ${props.result.activeFacts.length} 筆 ▼`)
         ]),
         
         // Historical Facts Tab
@@ -1236,16 +1315,16 @@ const PanoramaDisplay = {
                         h('span', { class: 'fact-text' }, timeMatch[2])
                       ]
                     }
-                    return h('span', { class: 'fact-text' }, fact)
+                    return h('span', { class: 'fact-text' }, twGenerated(fact))
                   })()
                 ])
               ])
             )
-          ) : h('div', { class: 'empty-state' }, 'No historical memory available'),
+          ) : h('div', { class: 'empty-state' }, '目前沒有歷史記錄'),
           props.result.historicalFacts.length > INITIAL_SHOW_COUNT && h('button', {
             class: 'expand-btn',
             onClick: () => { expandedHistorical.value = !expandedHistorical.value }
-          }, expandedHistorical.value ? `Collapse ▲` : `Show all ${props.result.historicalFacts.length} ▼`)
+          }, expandedHistorical.value ? `收合 ▲` : `顯示全部 ${props.result.historicalFacts.length} 筆 ▼`)
         ]),
         
         // Entities Tab
@@ -1258,14 +1337,14 @@ const PanoramaDisplay = {
             (expandedEntities.value ? props.result.entities : props.result.entities.slice(0, 8)).map((entity, i) => 
               h('div', { class: 'entity-tag', key: i }, [
                 h('span', { class: 'entity-name' }, entity.name),
-                entity.type && h('span', { class: 'entity-type' }, entity.type)
+                entity.type && h('span', { class: 'entity-type' }, twGenerated(entity.type))
               ])
             )
-          ) : h('div', { class: 'empty-state' }, 'No involved entities available'),
+          ) : h('div', { class: 'empty-state' }, '目前沒有相關人物或事物'),
           props.result.entities.length > 8 && h('button', {
             class: 'expand-btn',
             onClick: () => { expandedEntities.value = !expandedEntities.value }
-          }, expandedEntities.value ? `Collapse ▲` : `Show all ${props.result.entities.length} ▼`)
+          }, expandedEntities.value ? `收合 ▲` : `顯示全部 ${props.result.entities.length} 筆 ▼`)
         ])
       ])
     ])
@@ -1282,7 +1361,7 @@ const InterviewDisplay = {
       if (length >= 1000) {
         return `${(length / 1000).toFixed(1)}k chars`
       }
-      return `${length} chars`
+      return `${length} 字`
     }
     
     // Clean quote text - remove leading list numbers to avoid double numbering
@@ -1429,7 +1508,7 @@ const InterviewDisplay = {
           h('div', { class: 'header-stats' }, [
             h('span', { class: 'stat-item' }, [
               h('span', { class: 'stat-value' }, props.result.successCount || props.result.interviews.length),
-              h('span', { class: 'stat-label' }, 'Interviewed')
+              h('span', { class: 'stat-label' }, '已訪談')
             ]),
             props.result.totalCount > 0 && h('span', { class: 'stat-divider' }, '/'),
             props.result.totalCount > 0 && h('span', { class: 'stat-item' }, [
@@ -1440,7 +1519,7 @@ const InterviewDisplay = {
             props.resultLength && h('span', { class: 'stat-size' }, formatSize(props.resultLength))
           ])
         ]),
-        props.result.topic && h('div', { class: 'header-topic' }, props.result.topic)
+        props.result.topic && h('div', { class: 'header-topic' }, twGenerated(props.result.topic))
       ]),
       
       // Agent Selector Tabs
@@ -1462,22 +1541,22 @@ const InterviewDisplay = {
           h('div', { class: 'profile-avatar' }, props.result.interviews[activeIndex.value]?.name?.charAt(0) || 'A'),
           h('div', { class: 'profile-info' }, [
             h('div', { class: 'profile-name' }, props.result.interviews[activeIndex.value]?.name || 'Agent'),
-            h('div', { class: 'profile-role' }, props.result.interviews[activeIndex.value]?.role || ''),
-            props.result.interviews[activeIndex.value]?.bio && h('div', { class: 'profile-bio' }, props.result.interviews[activeIndex.value].bio)
+            h('div', { class: 'profile-role' }, twGenerated(props.result.interviews[activeIndex.value]?.role)),
+            props.result.interviews[activeIndex.value]?.bio && h('div', { class: 'profile-bio' }, twGenerated(props.result.interviews[activeIndex.value].bio))
           ])
         ]),
         
         // Selection Reason
         props.result.interviews[activeIndex.value]?.selectionReason && h('div', { class: 'selection-reason' }, [
-          h('div', { class: 'reason-label' }, 'Selection Reason'),
-          h('div', { class: 'reason-content' }, props.result.interviews[activeIndex.value].selectionReason)
+          h('div', { class: 'reason-label' }, '選擇原因'),
+          h('div', { class: 'reason-content' }, twGenerated(props.result.interviews[activeIndex.value].selectionReason))
         ]),
         
         // Q&A Conversation Thread
         h('div', { class: 'qa-thread' }, 
           (props.result.interviews[activeIndex.value]?.questions?.length > 0 
             ? props.result.interviews[activeIndex.value].questions 
-            : [props.result.interviews[activeIndex.value]?.question || 'No question available']
+            : [props.result.interviews[activeIndex.value]?.question || '沒有可顯示的問題']
           ).map((question, qIdx) => {
             const interview = props.result.interviews[activeIndex.value]
             const currentPlatform = getPlatformTab(activeIndex.value, qIdx)
@@ -1492,8 +1571,8 @@ const InterviewDisplay = {
               h('div', { class: 'qa-question' }, [
                 h('div', { class: 'qa-badge q-badge' }, `Q${qIdx + 1}`),
                 h('div', { class: 'qa-content' }, [
-                  h('div', { class: 'qa-sender' }, 'Interviewer'),
-                  h('div', { class: 'qa-text' }, question)
+                  h('div', { class: 'qa-sender' }, '訪問者'),
+                  h('div', { class: 'qa-text' }, twGenerated(question))
                 ])
               ]),
 
@@ -1514,7 +1593,7 @@ const InterviewDisplay = {
                           h('line', { x1: '2', y1: '12', x2: '22', y2: '12' }),
                           h('path', { d: 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z' })
                         ]),
-                        h('span', {}, 'World 1')
+                        h('span', {}, '資訊廣場')
                       ]),
                       h('button', {
                         class: ['platform-btn', { active: currentPlatform === 'reddit' }],
@@ -1523,15 +1602,15 @@ const InterviewDisplay = {
                         h('svg', { class: 'platform-icon', viewBox: '0 0 24 24', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
                           h('path', { d: 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z' })
                         ]),
-                        h('span', {}, 'World 2')
+                        h('span', {}, '主題社群')
                       ])
                     ])
                   ]),
                   h('div', {
                     class: ['qa-text', 'answer-text', { 'placeholder-text': isPlaceholder }],
                     innerHTML: isPlaceholder
-                      ? answerText
-                      : formatAnswer(answerText, isExpanded)
+                      ? escapeHtml(twControlWords(answerText))
+                      : escapeHtml(formatAnswer(twGenerated(answerText), isExpanded))
                           .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
                           .replace(/\n/g, '<br>')
                   }),
@@ -1539,7 +1618,7 @@ const InterviewDisplay = {
                   !isPlaceholder && answerText.length > 400 && h('button', {
                     class: 'expand-answer-btn',
                     onClick: () => toggleAnswer(expandKey)
-                  }, isExpanded ? 'Show Less' : 'Show More')
+                  }, isExpanded ? '收合' : '展開全文')
                 ])
               ])
             ])
@@ -1548,7 +1627,7 @@ const InterviewDisplay = {
         
         // Key Quotes Section
         props.result.interviews[activeIndex.value]?.quotes?.length > 0 && h('div', { class: 'quotes-section' }, [
-          h('div', { class: 'quotes-header' }, 'Key Quotes'),
+          h('div', { class: 'quotes-header' }, '關鍵引文'),
           h('div', { class: 'quotes-list' },
             props.result.interviews[activeIndex.value].quotes.slice(0, 3).map((quote, qi) => {
               const cleanedQuote = cleanQuoteText(quote)
@@ -1556,7 +1635,7 @@ const InterviewDisplay = {
               return h('blockquote', { 
                 key: qi, 
                 class: 'quote-item',
-                innerHTML: renderMarkdown(displayQuote)
+                innerHTML: renderMarkdown(twGenerated(displayQuote))
               })
             })
           )
@@ -1565,10 +1644,10 @@ const InterviewDisplay = {
 
       // Summary Section (Collapsible)
       props.result.summary && h('div', { class: 'summary-section' }, [
-        h('div', { class: 'summary-header' }, 'Interview Summary'),
+        h('div', { class: 'summary-header' }, '模擬訪談摘要'),
         h('div', { 
           class: 'summary-content',
-          innerHTML: renderMarkdown(props.result.summary.length > 500 ? props.result.summary.substring(0, 500) + '...' : props.result.summary)
+          innerHTML: renderMarkdown(twGenerated(props.result.summary))
         })
       ])
     ])
@@ -1594,7 +1673,7 @@ const QuickSearchDisplay = {
       if (length >= 1000) {
         return `${(length / 1000).toFixed(1)}k chars`
       }
-      return `${length} chars`
+      return `${length} 字`
     }
     
     return () => h('div', { class: 'quick-search-display' }, [
@@ -1605,7 +1684,7 @@ const QuickSearchDisplay = {
           h('div', { class: 'header-stats' }, [
             h('span', { class: 'stat-item' }, [
               h('span', { class: 'stat-value' }, props.result.count || props.result.facts.length),
-              h('span', { class: 'stat-label' }, 'Results')
+              h('span', { class: 'stat-label' }, '筆結果')
             ]),
             props.resultLength && h('span', { class: 'stat-divider' }, '·'),
             props.resultLength && h('span', { class: 'stat-size' }, formatSize(props.resultLength))
@@ -1613,7 +1692,7 @@ const QuickSearchDisplay = {
         ]),
         props.result.query && h('div', { class: 'header-query' }, [
           h('span', { class: 'query-label' }, 'Search: '),
-          h('span', { class: 'query-text' }, props.result.query)
+          h('span', { class: 'query-text' }, twGenerated(props.result.query))
         ])
       ]),
       
@@ -1623,19 +1702,19 @@ const QuickSearchDisplay = {
           class: ['quicksearch-tab', { active: activeTab.value === 'facts' }],
           onClick: () => { activeTab.value = 'facts' }
         }, [
-          h('span', { class: 'tab-label' }, `Facts (${props.result.facts.length})`)
+          h('span', { class: 'tab-label' }, `筆記錄（${props.result.facts.length})`)
         ]),
         hasEdges.value && h('button', {
           class: ['quicksearch-tab', { active: activeTab.value === 'edges' }],
           onClick: () => { activeTab.value = 'edges' }
         }, [
-          h('span', { class: 'tab-label' }, `Relations (${props.result.edges.length})`)
+          h('span', { class: 'tab-label' }, `項關聯（${props.result.edges.length})`)
         ]),
         hasNodes.value && h('button', {
           class: ['quicksearch-tab', { active: activeTab.value === 'nodes' }],
           onClick: () => { activeTab.value = 'nodes' }
         }, [
-          h('span', { class: 'tab-label' }, `Nodes (${props.result.nodes.length})`)
+          h('span', { class: 'tab-label' }, `圖譜節點（${props.result.nodes.length})`)
         ])
       ]),
       
@@ -1651,14 +1730,14 @@ const QuickSearchDisplay = {
             (expandedFacts.value ? props.result.facts : props.result.facts.slice(0, INITIAL_SHOW_COUNT)).map((fact, i) => 
               h('div', { class: 'fact-item', key: i }, [
                 h('span', { class: 'fact-number' }, i + 1),
-                h('div', { class: 'fact-content' }, fact)
+                h('div', { class: 'fact-content' }, twGenerated(fact))
               ])
             )
-          ) : h('div', { class: 'empty-state' }, 'No relevant results found'),
+          ) : h('div', { class: 'empty-state' }, '沒有查到相關資料'),
           props.result.facts.length > INITIAL_SHOW_COUNT && h('button', {
             class: 'expand-btn',
             onClick: () => { expandedFacts.value = !expandedFacts.value }
-          }, expandedFacts.value ? `Collapse ▲` : `Show all ${props.result.facts.length} ▼`)
+          }, expandedFacts.value ? `收合 ▲` : `顯示全部 ${props.result.facts.length} 筆 ▼`)
         ]),
         
         // Edges Tab
@@ -1858,7 +1937,7 @@ const formatParams = (params) => {
 
 const formatResultSize = (length) => {
   if (!length) return ''
-  if (length < 1000) return `${length} chars`
+  if (length < 1000) return `${length} 字`
   return `${(length / 1000).toFixed(1)}k chars`
 }
 
@@ -2230,6 +2309,10 @@ watch(() => props.reportId, (newId) => {
 </script>
 
 <style scoped>
+.device-tw-controls { margin:12px 0; color:#40576b; font-size:14px; }
+.device-tw-controls button { border:1px solid #aac2d2; background:#f2f7fa; color:#18425b; border-radius:7px; padding:7px 10px; font:600 14px system-ui; cursor:pointer; }
+.device-tw-controls p { margin:5px 0; }
+
 .report-panel {
   height: 100%;
   display: flex;
