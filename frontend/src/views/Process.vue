@@ -361,10 +361,10 @@ AI 分析上傳的文件，整理模擬需要的實體與關係類型。</div>
               <span class="phase-num">03</span>
               <div class="phase-info">
                 <div class="phase-title">建置完成</div>
-                <div class="phase-api">可以進入下一步</div>
+                <div class="phase-api">請點下方按鈕，繼續設定模擬環境。</div>
               </div>
               <span class="phase-status" :class="getPhaseStatusClass(2)">
-                {{ getPhaseStatusText(2) }}
+                {{ currentPhase === 2 ? '等待操作' : getPhaseStatusText(2) }}
               </span>
             </div>
           </div>
@@ -372,7 +372,7 @@ AI 分析上傳的文件，整理模擬需要的實體與關係類型。</div>
           <!-- Next step button -->
           <div class="next-step-section" v-if="currentPhase >= 2">
             <button class="next-step-btn" @click="goToNextStep" :disabled="currentPhase < 2">
-前往環境設定<span class="btn-arrow">→</span>
+下一步：設定模擬環境<span class="btn-arrow">→</span>
             </button>
           </div>
         </div>

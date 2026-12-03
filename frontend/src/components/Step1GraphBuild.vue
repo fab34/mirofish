@@ -149,20 +149,20 @@ AI 從文件與模擬問題找出重點，建立實體與關係類型。</p>
             <span class="step-title">建置完成</span>
           </div>
           <div class="step-status">
-            <span v-if="currentPhase >= 2" class="badge accent">進行中</span>
+            <span v-if="currentPhase >= 2" class="badge accent" aria-live="polite">{{ creatingSimulation ? '建立中' : '等待操作' }}</span>
           </div>
         </div>
         
         <div class="card-content">
           <p class="api-note">POST /api/simulation/create</p>
-          <p class="description">圖譜已建立，下一步是設定模擬環境。</p>
+          <p class="description">知識圖譜已完成。請點下方按鈕，繼續設定模擬環境。</p>
           <button 
             class="action-btn" 
             :disabled="currentPhase < 2 || creatingSimulation"
             @click="handleEnterEnvSetup"
           >
             <span v-if="creatingSimulation" class="spinner-sm"></span>
-            {{ creatingSimulation ? '建立中…' : '前往環境設定 ➝' }}
+            {{ creatingSimulation ? '建立中…' : '下一步：設定模擬環境 →' }}
           </button>
         </div>
       </div>
