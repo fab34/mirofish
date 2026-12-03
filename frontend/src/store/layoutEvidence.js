@@ -35,8 +35,8 @@ export function packLayoutEvidence(items, reports) {
       Number.isFinite(point.x) && Number.isFinite(point.y) &&
       point.x >= 0 && point.x <= 100 && point.y >= 0 && point.y <= 100 &&
       ['attention', 'friction'].includes(point.kind)
-    ).slice(0, 5).map(({ x, y, kind, label, reason, corrected }) =>
-      ({ x, y, kind, label: String(label || ''), reason: String(reason || ''), corrected: corrected === true }))
+    ).slice(0, 5).map(({ x, y, kind, label, reason, corrected, width, height, strength }) =>
+      ({ x, y, kind, label: String(label || ''), reason: String(reason || ''), width, height, strength, corrected: corrected === true }))
   }))
 }
 

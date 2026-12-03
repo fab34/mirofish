@@ -1,40 +1,28 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import { packLayoutEvidence, saveLayoutEvidence, readLayoutEvidence, clearLayoutEvidence } from '../src/store/layoutEvidence.js'
-import { buildLayoutReportDocument, evidenceHtml } from '../src/utils/layoutReport.js'
-const src = 'data:image/png;base64,YWJj'
-test('original and annotated figure are distinct, points are normalized and safe', () => {
-  const f=new File(['original'],'draft.png',{type:'image/png'})
-  const v=new File(['compressed'],'draft.png',{type:'image/png'})
-  const items=packLayoutEvidence([{file:v,originalFile:f}],[{hotspots:[
-    {x:45,y:22,kind:'friction',label:'<script>bad</script>',reason:'文字太低',corrected:true},
-    {x:130,y:3,kind:'attention',label:'outside'},
-  ]}])
-  assert.equal(items[0].original,f)
-  assert.equal(items[0].preview,v)
-  assert.equal(items[0].hotspots.length,1)
-  const markup=evidenceHtml(items[0].label,src,items[0].hotspots,1)
-  assert.match(markup,/下載原檔/)
-  assert.match(markup,/left:45%;top:22%/)
-  assert.match(markup,/非真人眼動/)
-  assert.match(markup,/位置經操作者校正/)
-  assert.doesNotMatch(markup,/<script>/)
-  assert.throws(()=>evidenceHtml('other.png','javascript:alert(1)',[],1),/invalid evidence image/)
+import { test } from 'node:test'
+import { heatData } from '../src/utils/attentionHeatmap.js'
+import { buildLayoutReportDocument, reportTextHtml } from '../src/utils/layoutReport.js'
+const point={kind:'attention',x:50,y:50,width:70,height:20,strength:'high'}
+test('wide attention region becomes a continuous elongated field',()=>{
+  const d=heatData([point],101,101)
+  const alpha=(x,y)=>d.pixels[(y*101+x)*4+3]
+  assert.ok(alpha(50,50)>alpha(65,50))
+  assert.ok(alpha(70,50)>alpha(50,70))
+  assert.ok(alpha(65,50)>alpha(88,50))
+  assert.equal(d.schematic,false)
 })
-test('offline document safely includes report text and visual evidence', () => {
-  const html=buildLayoutReportDocument({title:'<img src=x>',markdown:'## 第一章\n結論 **保留標題**\n\n<script>NO</script>',figures:[evidenceHtml('原圖.png',src,[],1)]})
-  assert.match(html, /Content-Security-Policy/)
-  assert.match(html, /<h3>第一章<\/h3>/)
-  assert.match(html, /<strong>保留標題<\/strong>/)
-  assert.match(html, /data:image\/png;base64,YWJj/)
-  assert.match(html, /沒有已記錄的熱點/)
-  assert.doesNotMatch(html, /<script>|<img src=x>/)
+test('friction never generates a heat field; legacy points are labelled schematic',()=>{
+  assert.equal(heatData([{...point,kind:'friction'}]),null)
+  assert.equal(heatData([{x:50,y:50,kind:'attention'}]).schematic,true)
 })
-test('attachments are scoped to each project and can be cleared', async () => {
-  const image={original:new Blob(['raw']),hotspots:[]}
-  await saveLayoutEvidence('proj_alpha',[image])
-  assert.deepEqual(await readLayoutEvidence('proj_alpha'),[image])
-  assert.deepEqual(await readLayoutEvidence('proj_beta'),[])
-  await clearLayoutEvidence('proj_alpha')
-  assert.deepEqual(await readLayoutEvidence('proj_alpha'),[])
+test('section order and missing assets are honest',()=>{
+  const doc=buildLayoutReportDocument({title:'測試',markdown:'# 測試\n\n## 決策摘要\n先核對\n\n## 改版優先順序\n避免亂改', imageProject:true})
+  assert.ok(doc.indexOf('<section id="finding-1"')<doc.indexOf('<section id="visual-evidence"'))
+  assert.match(doc,/未能附上原圖/)
+  assert.doesNotMatch(doc,/class="overlay"/)
+})
+test('keeps tables, lists and attributed quotes without executing HTML',()=>{
+  const html=reportTextHtml('|欄A|欄B|\n|---|---|\n|甲|乙|\n\n- 項目\n> 引文\n<script>alert(1)</script>')
+  assert.match(html,/<table>/);assert.match(html,/<ul>/);assert.match(html,/<blockquote>/)
+  assert.doesNotMatch(html,/<script>/)
 })

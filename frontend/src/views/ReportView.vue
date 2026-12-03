@@ -8,12 +8,14 @@
       
       <div class="header-center">
         <div class="view-switcher">
+          <button v-if="reportHtml" type="button" class="switch-btn"
+            :class="{ active: showFinished }" @click="showFinished = true">結案報告</button>
           <button 
             v-for="mode in ['graph', 'split', 'workbench']" 
             :key="mode"
             class="switch-btn"
-            :class="{ active: viewMode === mode }"
-            @click="viewMode = mode"
+            :class="{ active: !showFinished && viewMode === mode }"
+            @click="viewMode = mode; showFinished = false"
           >
             {{ { graph: '圖譜', split: '雙欄', workbench: '工作台' }[mode] }}
           </button>
@@ -33,8 +35,15 @@
       </div>
     </header>
 
+    <section v-if="showFinished && reportHtml" class="finished-reader" aria-label="完整結案報告">
+      <div class="reader-toolbar">
+        <button type="button" class="primary-report" @click="downloadPreparedReport(reportHtml, currentReportId)">下載完整 HTML</button>
+        <button type="button" @click="router.push({name: 'Interaction', params: {reportId: currentReportId}})">開始後續提問</button>
+      </div>
+      <iframe title="完整結案報告正文" sandbox :srcdoc="viewerHtml"></iframe>
+    </section>
     <!-- Main Content Area -->
-    <main class="content-area">
+    <main v-show="!showFinished || !reportHtml" class="content-area">
       <!-- Left Panel: Graph -->
       <div class="panel-wrapper left" :style="leftPanelStyle">
         <GraphPanel 
@@ -55,12 +64,7 @@
           :systemLogs="systemLogs"
           @add-log="addLog"
           @update-status="updateStatus"
-        >
-          <template #evidence>
-            <LayoutEvidenceReport :project-id="evidenceProjectId" :report-id="currentReportId"
-              :ready="currentStatus === 'completed' || reportCompleted" :image-project="imageProject" />
-          </template>
-        </Step4Report>
+        />
       </div>
     </main>
   </div>
@@ -71,9 +75,10 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GraphPanel from '../components/GraphPanel.vue'
 import Step4Report from '../components/Step4Report.vue'
-import LayoutEvidenceReport from '../components/LayoutEvidenceReport.vue'
+import { readLayoutEvidence } from '../store/layoutEvidence.js'
+import { downloadPreparedReport, prepareLayoutReport } from '../utils/layoutReport.js'
 import { getProject, getGraphData } from '../api/graph'
-import { getSimulation } from '../api/simulation'
+import { getSimulation, getRunStatus } from '../api/simulation'
 import { getReport } from '../api/report'
 
 const route = useRoute()
@@ -91,7 +96,11 @@ const viewMode = ref('workbench')
 const currentReportId = ref(route.params.reportId)
 const simulationId = ref(null)
 const evidenceProjectId = ref(null)
-const reportCompleted = ref(false)
+const reportHtml = ref('')
+const showFinished = ref(false)
+// Relative fragment links otherwise resolve against the hosting app, not srcdoc.
+const viewerHtml = computed(() => reportHtml.value.replace("<head>", "<head><base href=\"about:srcdoc\">"))
+let loadSequence = 0
 const imageProject = computed(() => String(projectData.value?.simulation_requirement || "").includes("進行排版試讀"))
 const projectData = ref(null)
 const graphData = ref(null)
@@ -134,6 +143,7 @@ const addLog = (msg) => {
 
 const updateStatus = (status) => {
   currentStatus.value = status
+  if (status === 'completed' && !reportHtml.value) loadReportData()
 }
 
 // --- Layout Methods ---
@@ -147,6 +157,7 @@ const toggleMaximize = (target) => {
 
 // --- Data Logic ---
 const loadReportData = async () => {
+  const token = ++loadSequence
   try {
     addLog(`Loading report data: ${currentReportId.value}`)
 
@@ -154,30 +165,47 @@ const loadReportData = async () => {
     const reportRes = await getReport(currentReportId.value)
     if (reportRes.success && reportRes.data) {
       const reportData = reportRes.data
-      reportCompleted.value = reportData.status === "completed"
+      if (token !== loadSequence) return
+      const complete = reportData.status === "completed"
+      if (complete) currentStatus.value = "completed"
       simulationId.value = reportData.simulation_id
       
       if (simulationId.value) {
         // Get simulation info
-        const simRes = await getSimulation(simulationId.value)
-        if (simRes.success && simRes.data) {
+        const simRes = await getSimulation(simulationId.value).catch(() => null)
+        if (token !== loadSequence) return
+        if (simRes?.success && simRes.data) {
           const simData = simRes.data
           
           // Get project info
           if (simData.project_id) {
             evidenceProjectId.value = simData.project_id
-            const projRes = await getProject(simData.project_id)
-            if (projRes.success && projRes.data) {
+            const projRes = await getProject(simData.project_id).catch(() => null)
+            if (token !== loadSequence) return
+            if (projRes?.success && projRes.data) {
               projectData.value = projRes.data
               addLog(`Project loaded successfully: ${projRes.data.project_id}`)
 
               // Get graph data
               if (projRes.data.graph_id) {
-                await loadGraph(projRes.data.graph_id)
+                loadGraph(projRes.data.graph_id)
               }
             }
           }
         }
+      }
+      if (complete && reportData.markdown_content) {
+        const [images, run] = await Promise.all([
+          readLayoutEvidence(evidenceProjectId.value),
+          simulationId.value ? getRunStatus(simulationId.value).then(r=>r.data).catch(()=>null) : null
+        ])
+        const doc = await prepareLayoutReport({title:reportData.outline?.title || 'MiroFish 結案報告',
+          summary:reportData.outline?.summary || '', markdown:reportData.markdown_content,
+          images, run:run || {}, imageProject:imageProject.value,
+          completedAt:reportData.completed_at, reportId:currentReportId.value})
+        if(token!==loadSequence)return
+        reportHtml.value = doc
+        showFinished.value = true
       }
     } else {
       addLog(`Failed to get report info: ${reportRes.error || 'Unknown error'}`)
@@ -214,7 +242,11 @@ watch(() => route.params.reportId, (newId) => {
   if (newId && newId !== currentReportId.value) {
     currentReportId.value = newId
     evidenceProjectId.value = null
-    reportCompleted.value = false
+    projectData.value = null
+    simulationId.value = null
+    reportHtml.value = ''
+    showFinished.value = false
+    currentStatus.value = 'processing'
     loadReportData()
   }
 }, { immediate: true })
@@ -226,6 +258,13 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.finished-reader{flex:1;min-height:0;display:flex;flex-direction:column;background:#fff}
+.reader-toolbar{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:9px clamp(12px,3vw,28px);border-bottom:1px solid #dce7ef}
+.reader-toolbar button{border:1px solid #a5b9c9;background:#fff;color:#183952;border-radius:8px;padding:8px 12px;font:600 14px system-ui;cursor:pointer}
+.reader-toolbar .primary-report{background:#214e69;color:white;border-color:#214e69}
+.finished-reader iframe{width:100%;flex:1;border:0;display:block;min-height:0}
+@media (max-width:560px){.header-center{position:static;transform:none}.app-header{gap:7px;padding:0 8px}.workflow-step,.step-divider{display:none}.switch-btn{font-size:14px;padding:4px 5px}.header-left .brand{font-size:14px}}
+
 .main-view {
   height: 100vh;
   display: flex;
