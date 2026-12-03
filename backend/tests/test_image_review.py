@@ -58,12 +58,14 @@ class LayoutReviewTests(unittest.TestCase):
         completion = ai.return_value.__enter__.return_value.chat.completions.create
         completion.return_value = SimpleNamespace(choices=[SimpleNamespace(
             message=SimpleNamespace(content=json.dumps({"images": [self.fixture]})))])
-        result = self.send({"images": (self.png(), "local-private-filename.png"), "consent": "true"})
+        result = self.send({"images": (self.png(), "local-private-filename.png"), "consent": "true", "audience": "熟齡觀眾", "context": "現場帶看後翻閱"})
         self.assertEqual(result.status_code, 200)
         self.assertEqual(len(result.json["data"]["images"][0]["hotspots"]), 1)
         args = completion.call_args.kwargs
         self.assertFalse(args["store"])
         self.assertTrue(args["messages"][1]["content"][-1]["image_url"]["url"].startswith("data:image/jpeg;base64,"))
+        self.assertIn("熟齡觀眾", args["messages"][1]["content"][0]["text"])
+        self.assertIn("現場帶看後翻閱", args["messages"][1]["content"][0]["text"])
         self.assertNotIn("local-private-filename", str(args))
 
     def test_image_order_and_blank_required_text(self):

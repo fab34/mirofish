@@ -21,13 +21,24 @@
         </div>
         <ol v-if="reports[i]?.hotspots?.length" class="point-list">
           <li v-for="(h, j) in reports[i].hotspots" :key="j">
-            <strong>{{ h.kind === 'attention' ? '可能先看到' : '易漏看／誤讀' }}｜{{ h.label }}</strong>：{{ h.reason }}
+            <strong>{{ h.kind === 'attention' ? '可能先看到' : '易漏看／誤讀' }}｜{{ h.label }}</strong>：{{ h.reason }} <small>（圖 {{ i + 1 }}・{{ j + 1 }}）</small>
           </li>
         </ol>
       </article>
       <p v-if="reports.length" class="notice">熱點是 AI 根據排版做的推估，不是眼動測量、觀看順序或實測比例。</p>
+      <div class="review-form" v-if="items.length">
+        <label>目標讀者
+          <input v-model.trim="audience" :disabled="busy" maxlength="300" placeholder="例如：熟齡會員、首次接觸品牌的人">
+        </label>
+        <label>閱讀情境
+          <select v-model="context" :disabled="busy">
+            <option>紙本自行閱讀</option><option>專人現場帶看後翻閱</option>
+            <option>手機快速瀏覽</option><option>展場遠距閱讀</option><option>其他（於模擬問題中補充）</option>
+          </select>
+        </label>
+      </div>
       <div class="review-controls">
-        <button v-if="enabled" type="button" :disabled="busy || accepted" @click="analyze">
+        <button v-if="enabled" type="button" :disabled="busy || !audience.trim()" @click="analyze">
           {{ busy ? '分析中…' : '同意將圖片傳送到 OpenAI 並分析' }}
         </button>
         <button type="button" :disabled="busy" @click="draft = true">自行撰寫摘要</button>
@@ -35,15 +46,6 @@
       <p v-if="enabled" class="notice">按分析才會傳送去除中繼資料的圖片，可能產生 API 費用。請只選你有權傳送的圖片。原圖不會加入模擬專案。</p>
       <p v-else class="notice">圖片 AI 分析尚未啟用。你仍可以手動填寫摘要，圖片不會離開瀏覽器。</p>
       <div v-if="draft" class="review-form">
-        <label>目標讀者
-          <input v-model.trim="audience" maxlength="300" placeholder="例如：熟齡會員、首次接觸品牌的人">
-        </label>
-        <label>閱讀情境
-          <select v-model="context">
-            <option>紙本自行閱讀</option><option>專人現場帶看後翻閱</option>
-            <option>手機快速瀏覽</option><option>展場遠距閱讀</option><option>其他（於模擬問題中補充）</option>
-          </select>
-        </label>
         <label>摘要（確認前可修改）
           <textarea v-model="summary" rows="7" maxlength="20000" placeholder="寫下圖面確實能看到的內容、排版判讀與想驗證的問題。"></textarea>
         </label>
@@ -78,7 +80,16 @@ function invalidate() {
   accepted.value = false
   emit('state', { pending: items.value.length > 0, file: null, audience: '', context: '' })
 }
-watch([summary, audience, context], invalidate, { flush: 'sync' })
+watch(summary, invalidate, { flush: 'sync' })
+watch([audience, context], () => {
+  if (reports.value.length) {
+    reports.value = []
+    summary.value = ''
+    draft.value = false
+    error.value = '受眾或情境已變更，請重新分析，或自行撰寫摘要。'
+  }
+  invalidate()
+}, { flush: 'sync' })
 
 onMounted(async () => {
   try {
@@ -124,9 +135,11 @@ function remove(index) {
   reset()
 }
 async function analyze() {
-  if (!enabled.value || !items.value.length || busy.value) return
+  if (!enabled.value || !items.value.length || !audience.value.trim() || busy.value) return
   const data = new FormData()
   data.set('consent', 'true')
+  data.set('audience', audience.value.trim())
+  data.set('context', context.value)
   items.value.forEach(item => data.append('images', item.file))
   controller = new AbortController()
   busy.value = true
@@ -138,7 +151,9 @@ async function analyze() {
     })
     reports.value = reply.data.images
     summary.value = reports.value.map(r =>
-      `## 圖 ${r.index}\n\n### 圖面觀察\n${r.observations}\n\n### 排版判讀（AI 推估）\n${r.layout}\n\n### 可驗證的調整建議\n${r.fixes}`
+      `## 圖 ${r.index}\n\n### 圖面觀察\n${r.observations}\n\n### 排版判讀（AI 推估）\n${r.layout}\n\n### 可驗證的調整建議\n${r.fixes}\n\n### 原圖定位（AI 推估，非實測）\n${r.hotspots.map((h,j) =>
+        `- [圖${r.index}・${j + 1}] 由左上起 x=${h.x}%、y=${h.y}%；${h.kind === 'attention' ? '可能先看到' : '易漏看／誤讀'}：${h.label}。依據：${h.reason}`
+      ).join('\n') || '此圖沒有可確認的定位。'}`
     ).join('\n\n')
     draft.value = true
   } catch (e) {
@@ -173,6 +188,7 @@ header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .point { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 25px; height: 25px; font-weight: 700; border-radius: 50%; border: 2px solid white; color: white; box-shadow: 0 0 0 5px #174b8885; background: #174b88; pointer-events: none; }
 .point.friction { background: #982f14; box-shadow: 0 0 0 5px #982f1485; }
 .point-list { margin: 10px 0 2px; padding-left: 27px; }
+small { font-size: 14px; }
 .review-controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .review-form { display: grid; gap: 8px; margin-top: 12px; }
 .review-form label { display: grid; gap: 4px; }
