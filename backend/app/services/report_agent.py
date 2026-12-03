@@ -1035,6 +1035,7 @@ class ReportAgent:
         records = self.research_actions + self.research_interviews
         ids = {row["id"] for row in records}
         names = ("decisions", "findings", "audience", "actions", "validation")
+        defaults = ("優先判斷", "可核對的發現", "角色觀點", "建議改動", "待驗證")
 
         def clean(value, maximum=260):
             text = self._source_text(value, maximum)
@@ -1058,7 +1059,8 @@ class ReportAgent:
                     if (not isinstance(refs, list) or not refs or
                             any(not isinstance(ref, str) or ref not in ids for ref in refs)):
                         raise ValueError("Missing or invented evidence identifier")
-                    valid.append((clean(row.get("label"), 62), clean(row.get("text")), list(dict.fromkeys(refs))))
+                    label = row.get("label") or defaults[names.index(name)]
+                    valid.append((clean(label, 62), clean(row.get("text")), list(dict.fromkeys(refs))))
                 sections[name] = valid
             if len(records) > 1 and len({x for _, _, refs in sections["decisions"] for x in refs}) < 2:
                 raise ValueError("Decision brief did not compare the available records")
@@ -1070,6 +1072,9 @@ class ReportAgent:
                 "你是台灣使用者研究編輯。只從 SOURCE_RECORDS 的可查證摘錄寫繁體中文調研報告。"
                 "這些是 AI 模擬角色，不是真人、也不是對母體的抽樣。"
                 "不要寫普遍、多數、百分比、已證實效果或活動參與度下降等未觀察結果。"
+                "找不到入口，不等於曾嘗試且無法完成，也不等於參與意願改變。"
+                "優先處理跨角色重複出現的障礙；個別反例應留在同一主題下對照。"
+                "逐項依實際角色或記錄主詞寫觀察，避免『使用者都如何』。"
                 "只有一人說過的事就寫一位；角色對同一任務的不同結果要對照列出，不能取平均、不能補造分歧。"
                 "不要引用圖譜敘事當成角色發言，不新增人物、訪談、發言或原稿文字。"
                 "改版寫假設與先後，真人驗證寫可實際操作的任務與判讀，不承諾結果。"
@@ -1079,20 +1084,42 @@ class ReportAgent:
                 "decisions 先做什麼及不急著做什麼；findings 證據與它的限制；audience 找共通處和具體相反例；"
                 "actions 排改版優先、指出部位及具體改法；validation 提出真人任務及驗收方式。"
                 "假如有多筆資料，decisions 合計須至少引用兩個不同編號。"
-                '輸出 JSON 物件：{"decisions":[{"label":"","text":"","refs":[]}],'
-                '"findings":[],"audience":[],"actions":[],"validation":[]}。'
+                "actions 與 validation 也必須在 refs 列出該改法或驗證任務的來源，不能留空。"
+                "每類都要有內容，不可輸出空陣列。"
             )
+            example_refs = [row["id"] for row in records[:2]]
+            example = {name: [{"label": defaults[i], "text": "改寫成符合該章用途且有依據的句子",
+                               "refs": example_refs}] for i, name in enumerate(names)}
+            system += "依照這個 JSON 欄位格式，勿照抄示例文字；證據編號須依每筆實際內容而選：" + json.dumps(example, ensure_ascii=False)
             payload = json.dumps({"待回答的情境": self._source_text(self.simulation_requirement, 1600),
                                   "SOURCE_RECORDS": records}, ensure_ascii=False)
-            for attempt in range(2):
+            row_schema = {"type": "object", "additionalProperties": False,
+                          "properties": {"label": {"type": "string"}, "text": {"type": "string"},
+                                         "refs": {"type": "array", "items": {"type": "string", "enum": sorted(ids)}}},
+                          "required": ["label", "text", "refs"]}
+            schema = {"type": "object", "additionalProperties": False, "required": list(names),
+                      "properties": {key: {"type": "array", "items": row_schema} for key in names}}
+            messages = [{"role":"system","content":system}, {"role":"user","content":payload}]
+            for attempt in range(3):
                 try:
-                    structured = checked(self.llm.chat_json(
-                        messages=[{"role":"system","content":system},
-                                  {"role":"user","content":payload + ("\n重試：每筆列出有效 refs，刪除母體及量化推論。" if attempt else "")}],
-                        temperature=0.15))
+                    if attempt == 0 and callable(getattr(self.llm, "chat", None)):
+                        raw = self.llm.chat(messages=messages, temperature=0.1, max_tokens=3500,
+                                            response_format={"type": "json_schema", "json_schema": {
+                                                "name": "research_closeout", "strict": True, "schema": schema}})
+                        structured = checked(json.loads(raw))
+                    else:
+                        retry = "重試：五個章節都要有內容。每筆（包括建議和驗證）列出有效 refs，刪除母體及量化推論。"
+                        structured = checked(self.llm.chat_json(messages=messages + [{"role":"user","content":retry}],
+                                                               temperature=0.1, max_tokens=3500))
                     break
                 except Exception as exc:
-                    logger.warning("Research synthesis validation failed: %s", type(exc).__name__)
+                    reason = str(exc) if str(exc) in {
+                        "Unsupported population or precision wording", "Invalid research synthesis",
+                        "Missing or invalid research section", "Invalid research finding",
+                        "Missing or invented evidence identifier",
+                        "Decision brief did not compare the available records",
+                    } else type(exc).__name__
+                    logger.warning("Research synthesis validation failed: %s", reason)
         if structured is None:
             if records:
                 # Never fall back to the unverified narrative.
