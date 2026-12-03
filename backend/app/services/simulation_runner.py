@@ -21,6 +21,7 @@ from queue import Queue
 from ..config import Config
 from ..utils.logger import get_logger
 from .kuzu_graph_memory_updater import KuzuGraphMemoryManager
+from . import report_checkpoint
 from .simulation_ipc import SimulationIPCClient, CommandType, IPCResponse
 
 logger = get_logger('mirofish.simulation_runner')
@@ -219,6 +220,7 @@ class SimulationRunner:
     _run_states: Dict[str, SimulationRunState] = {}
     _processes: Dict[str, subprocess.Popen] = {}
     _action_queues: Dict[str, Queue] = {}
+    _expected_platforms: Dict[str, frozenset] = {}
     _monitor_threads: Dict[str, threading.Thread] = {}
     _stdout_files: Dict[str, Any] = {}  # Store stdout file handles
     _stderr_files: Dict[str, Any] = {}  # Store stderr file handles
@@ -242,6 +244,8 @@ class SimulationRunner:
     def _load_run_state(cls, simulation_id: str) -> Optional[SimulationRunState]:
         """Load run status from file"""
         state_file = os.path.join(cls.RUN_STATE_DIR, simulation_id, "run_state.json")
+        if report_checkpoint.enabled() and not os.path.isfile(state_file):
+            report_checkpoint.restore_run(simulation_id)
         if not os.path.exists(state_file):
             return None
         
@@ -303,11 +307,31 @@ class SimulationRunner:
         
         data = state.to_detail_dict()
         
-        with open(state_file, 'w', encoding='utf-8') as f:
+        tmp = state_file + f".{threading.get_ident()}.tmp"
+        with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, state_file)
         
         cls._run_states[state.simulation_id] = state
     
+    @classmethod
+    def _finalize_report_inputs(cls, state):
+        if state.runner_status == RunnerStatus.COMPLETED:
+            return
+        completed_at = datetime.now().isoformat()
+        if report_checkpoint.enabled():
+            sim_id = state.simulation_id
+            if cls._graph_memory_enabled.pop(sim_id, False):
+                KuzuGraphMemoryManager.stop_updater(sim_id)
+            terminal = state.to_detail_dict()
+            terminal.update(runner_status=RunnerStatus.COMPLETED.value,
+                            completed_at=completed_at, twitter_running=False,
+                            reddit_running=False, process_pid=None)
+            # Keep the live state running until the final data is durable.
+            report_checkpoint.save_run(sim_id, os.path.join(cls.RUN_STATE_DIR, sim_id), terminal)
+        state.runner_status = RunnerStatus.COMPLETED
+        state.completed_at = completed_at
+
     @classmethod
     def start_simulation(
         cls,
@@ -345,6 +369,10 @@ class SimulationRunner:
         with open(config_path, 'r', encoding='utf-8') as f:
             config = json.load(f)
         
+        cls._expected_platforms[simulation_id] = (
+            frozenset(("twitter", "reddit")) if platform == "parallel" else frozenset((platform,))
+        )
+
         # Initialize run state
         time_config = config.get("time_config", {})
         total_hours = time_config.get("total_simulation_hours", 72)
@@ -506,8 +534,12 @@ class SimulationRunner:
                         reddit_actions_log, reddit_position, state, "reddit"
                     )
                 
-                # Update state
+                # In interview mode the child remains alive after the last round.
+                # Write a local state file before packaging it, then publish completion.
                 cls._save_run_state(state)
+                if report_checkpoint.enabled() and cls._check_all_platforms_completed(state):
+                    cls._finalize_report_inputs(state)
+                    cls._save_run_state(state)
                 time.sleep(2)
             
             # After process ends, read logs one final time
@@ -520,8 +552,8 @@ class SimulationRunner:
             exit_code = process.returncode
             
             if exit_code == 0:
-                state.runner_status = RunnerStatus.COMPLETED
-                state.completed_at = datetime.now().isoformat()
+                cls._save_run_state(state)
+                cls._finalize_report_inputs(state)
                 logger.info(f"Simulation completed: {simulation_id}")
             else:
                 state.runner_status = RunnerStatus.FAILED
@@ -559,6 +591,7 @@ class SimulationRunner:
 
             # Clean up process resources
             cls._processes.pop(simulation_id, None)
+            cls._expected_platforms.pop(simulation_id, None)
             cls._action_queues.pop(simulation_id, None)
             
             # Close log file handles
@@ -629,7 +662,7 @@ class SimulationRunner:
                                     # If only one platform is running, check only that platform
                                     # If two platforms are running, both need to complete
                                     all_completed = cls._check_all_platforms_completed(state)
-                                    if all_completed:
+                                    if all_completed and not report_checkpoint.enabled():
                                         state.runner_status = RunnerStatus.COMPLETED
                                         state.completed_at = datetime.now().isoformat()
                                         logger.info(f"All platform simulations completed: {state.simulation_id}")
@@ -700,8 +733,9 @@ class SimulationRunner:
         reddit_log = os.path.join(sim_dir, "reddit", "actions.jsonl")
         
         # Check which platforms are enabled (determined by file existence)
-        twitter_enabled = os.path.exists(twitter_log)
-        reddit_enabled = os.path.exists(reddit_log)
+        expected = cls._expected_platforms.get(state.simulation_id)
+        twitter_enabled = ("twitter" in expected) if expected else os.path.exists(twitter_log)
+        reddit_enabled = ("reddit" in expected) if expected else os.path.exists(reddit_log)
         
         # If a platform is enabled but not completed, return False
         if twitter_enabled and not state.twitter_completed:

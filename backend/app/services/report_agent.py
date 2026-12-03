@@ -1714,6 +1714,21 @@ class ReportAgent:
             # Calculate total elapsed time
             total_time_seconds = (datetime.now() - start_time).total_seconds()
 
+            # Publish the final report before announcing completion. A restored run
+            # retains its recorded activity, not a running OASIS interview process.
+            from . import report_checkpoint
+            if report_checkpoint.enabled():
+                from .simulation_runner import SimulationRunner
+                if not SimulationRunner.check_env_alive(self.simulation_id):
+                    report.markdown_content = (
+                        "## 資料範圍\n\n本報告依已保存的模擬發文、留言與知識圖譜產出。"
+                        "原模擬程序已結束，無法即時追加訪談；未完成的訪談不列為證據。\n\n"
+                        + report.markdown_content
+                    )
+                ReportManager.save_report(report)
+                report_checkpoint.save_report(report_id, self.simulation_id,
+                                              ReportManager._get_report_folder(report_id))
+
             # Record report completion log
             if self.report_logger:
                 self.report_logger.log_report_complete(
@@ -1912,7 +1927,11 @@ class ReportManager:
     @classmethod
     def _get_report_folder(cls, report_id: str) -> str:
         """Get the report folder path"""
-        return os.path.join(cls.REPORTS_DIR, report_id)
+        folder = os.path.join(cls.REPORTS_DIR, report_id)
+        from .report_checkpoint import restore_report
+        if not os.path.isdir(folder):
+            restore_report(report_id, folder)
+        return folder
 
     @classmethod
     def _ensure_report_folder(cls, report_id: str) -> str:
@@ -2502,6 +2521,12 @@ class ReportManager:
     def get_report_by_simulation(cls, simulation_id: str) -> Optional[Report]:
         """Get report by simulation ID"""
         cls._ensure_reports_dir()
+        from .report_checkpoint import find_report
+        saved_id = find_report(simulation_id)
+        if saved_id:
+            saved = cls.get_report(saved_id)
+            if saved and saved.simulation_id == simulation_id:
+                return saved
 
         for item in os.listdir(cls.REPORTS_DIR):
             item_path = os.path.join(cls.REPORTS_DIR, item)
@@ -2555,6 +2580,10 @@ class ReportManager:
 
         # New format: delete entire folder
         if os.path.exists(folder_path) and os.path.isdir(folder_path):
+            from .report_checkpoint import delete_report
+            report = cls.get_report(report_id)
+            if report:
+                delete_report(report_id, report.simulation_id)
             shutil.rmtree(folder_path)
             logger.info(f"Report folder deleted: {report_id}")
             return True

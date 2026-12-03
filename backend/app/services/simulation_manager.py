@@ -162,7 +162,9 @@ class SimulationManager:
         state_file = os.path.join(sim_dir, "state.json")
         
         if not os.path.exists(state_file):
-            return None
+            from .report_checkpoint import restore_run
+            if not restore_run(simulation_id):
+                return None
         
         with open(state_file, 'r', encoding='utf-8') as f:
             data = json.load(f)

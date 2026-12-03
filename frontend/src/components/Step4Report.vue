@@ -394,7 +394,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick, h, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { getAgentLog, getConsoleLog } from '../api/report'
+import { getAgentLog, getConsoleLog, getReport } from '../api/report'
 
 const router = useRouter()
 
@@ -2033,6 +2033,14 @@ const fetchAgentLog = async () => {
   
   try {
     const res = await getAgentLog(props.reportId, agentLogLine.value)
+    if (!isComplete.value && !res.data?.logs?.some(log => log.action === 'report_complete')) {
+      const saved = await getReport(props.reportId).catch(() => null)
+      if (saved?.data?.status === 'completed') {
+        isComplete.value = true
+        emit('update-status', 'completed')
+        stopPolling()
+      }
+    }
     
     if (res.success && res.data) {
       const newLogs = res.data.logs || []
@@ -2059,6 +2067,13 @@ const fetchAgentLog = async () => {
             }
           }
           
+          if (log.action === 'error' && log.stage === 'failed') {
+            addLog('報告未完成。回到模擬結果可重新產出，不必重跑已保存的模擬。')
+            currentSectionIndex.value = null
+            emit('update-status', 'error')
+            stopPolling()
+          }
+
           if (log.action === 'report_complete') {
             isComplete.value = true
             currentSectionIndex.value = null  // Ensure loading state is cleared

@@ -49,7 +49,7 @@ def generate_report():
     except FileNotFoundError as e:
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "這輪模擬沒有可讀取的報告資料。若是修正前完成的舊模擬，需以新版重跑。"
         }), 404
 
     except ValueError as e:

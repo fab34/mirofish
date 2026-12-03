@@ -44,19 +44,22 @@ class GenerateReportTool:
 
         if not force_regenerate:
             existing_report = self.report_store.get_by_simulation(simulation_id)
-            if existing_report and existing_report.status == ReportStatus.COMPLETED:
+            if existing_report and existing_report.status in (
+                ReportStatus.PENDING, ReportStatus.PLANNING, ReportStatus.GENERATING, ReportStatus.COMPLETED
+            ):
+                complete = existing_report.status == ReportStatus.COMPLETED
                 session = self.session_manager.get_or_create(
                     project_id=state.project_id,
                     graph_id=state.graph_id,
                     simulation_id=simulation_id,
                     report_id=existing_report.report_id,
-                    metadata={"workflow": "foresight_workbench", "phase": "report_completed"},
+                    metadata={"workflow": "foresight_workbench", "phase": "report_completed" if complete else "report"},
                 )
                 return {
                     "simulation_id": simulation_id,
                     "session_id": session.session_id,
                     "report_id": existing_report.report_id,
-                    "status": "completed",
+                    "status": "completed" if complete else "generating",
                     "message": "Report already exists",
                     "already_generated": True,
                 }

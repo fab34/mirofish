@@ -103,6 +103,8 @@
       </div>
     </div>
 
+    <p v-if="reportError" class="simulation-failure" role="alert">{{ reportError }}</p>
+
     <div v-if="startError" class="simulation-failure" role="alert">
       這輪模擬未完成，沒有可產出的結果報告。
       <button type="button" @click="emit('go-back')">返回環境設定</button>
@@ -397,6 +399,23 @@ const doStartSimulation = async () => {
   emit('update-status', 'processing')
   
   try {
+    // Opening a completed run again must not erase or rerun it.
+    try {
+      const existing = await getRunStatus(props.simulationId)
+      if (['completed', 'running', 'starting'].includes(existing.data?.runner_status)) {
+        runStatus.value = existing.data
+        phase.value = 1
+        await fetchRunStatus()
+        await fetchRunStatusDetail()
+        if (phase.value === 1) {
+          startStatusPolling()
+          startDetailPolling()
+        }
+        return
+      }
+    } catch (error) {
+      if (error.response?.status !== 404) throw error
+    }
     const params = {
       simulation_id: props.simulationId,
       platform: 'parallel',
@@ -451,9 +470,10 @@ const handleStopSimulation = async () => {
     
     if (res.success) {
       addLog('✓ Simulation stopped')
-      phase.value = 2
+      phase.value = 1
       stopPolling()
-      emit('update-status', 'completed')
+      startError.value = '已停止'
+      emit('update-status', 'error')
     } else {
       addLog(`Stop failed: ${res.error || 'Unknown error'}`)
     }
@@ -521,17 +541,10 @@ const fetchRunStatus = async () => {
         prevRedditRound.value = data.reddit_current_round
       }
       
-      // Check if simulation completed (via runner_status or platform completion)
-      const isCompleted = data.runner_status === 'completed' || data.runner_status === 'stopped'
+      // Wait for the server to save the completed simulation.
+      const isCompleted = data.runner_status === 'completed'
       
-      // Extra check: if backend hasn't updated runner_status yet, but platforms report completion
-      // Detect via twitter_completed and reddit_completed status
-      const platformsCompleted = checkPlatformsCompleted(data)
-      
-      if (isCompleted || platformsCompleted) {
-        if (platformsCompleted && !isCompleted) {
-          addLog('✓ All platform simulations detected as completed')
-        }
+      if (isCompleted) {
         addLog('✓ Simulation completed')
         phase.value = 2
         stopPolling()
@@ -541,30 +554,6 @@ const fetchRunStatus = async () => {
   } catch (err) {
     console.warn('Failed to fetch run status:', err)
   }
-}
-
-// Check if all enabled platforms have completed
-const checkPlatformsCompleted = (data) => {
-  // If no platform data, return false
-  if (!data) return false
-  
-  // Check completion status of each platform
-  const twitterCompleted = data.twitter_completed === true
-  const redditCompleted = data.reddit_completed === true
-  
-  // If at least one platform completed, check if all enabled platforms completed
-  // Determine if platform is enabled via actions_count (if count > 0 or running was true)
-  const twitterEnabled = (data.twitter_actions_count > 0) || data.twitter_running || twitterCompleted
-  const redditEnabled = (data.reddit_actions_count > 0) || data.reddit_running || redditCompleted
-  
-  // If no platforms are enabled, return false
-  if (!twitterEnabled && !redditEnabled) return false
-  
-  // Check if all enabled platforms have completed
-  if (twitterEnabled && !twitterCompleted) return false
-  if (redditEnabled && !redditCompleted) return false
-  
-  return true
 }
 
 const fetchRunStatusDetail = async () => {
@@ -651,6 +640,7 @@ const formatActionTime = (timestamp) => {
   }
 }
 
+const reportError = ref('')
 const handleNextStep = async () => {
   if (!props.simulationId) {
     addLog('Error: missing simulationId')
@@ -663,12 +653,13 @@ const handleNextStep = async () => {
   }
 
   isGeneratingReport.value = true
-  addLog('Starting report generation...')
+  reportError.value = ''
+  addLog('正在啟動報告產出…')
   
   try {
     const res = await generateReport({
       simulation_id: props.simulationId,
-      force_regenerate: true
+      force_regenerate: false
     })
     
     if (res.success && res.data) {
@@ -678,11 +669,14 @@ const handleNextStep = async () => {
       // Navigate to report page
       router.push({ name: 'Report', params: { reportId } })
     } else {
-      addLog(`✗ Failed to start report generation: ${res.error || 'Unknown error'}`)
+      reportError.value = '未能啟動報告，請再試一次。'
       isGeneratingReport.value = false
     }
   } catch (err) {
-    addLog(`✗ Report generation error: ${err.message}`)
+    reportError.value = err.response?.status === 404
+      ? '找不到這輪已保存的模擬結果。若是舊版完成的模擬，需用新版重跑。'
+      : '這次沒能啟動報告。請稍後按「產出結果報告」重試。'
+    addLog(reportError.value)
     isGeneratingReport.value = false
   }
 }
