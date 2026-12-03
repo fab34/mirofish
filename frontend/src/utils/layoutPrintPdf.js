@@ -84,17 +84,24 @@ export async function renderReportPdf(html) {
     for(const part of String(content||'').split(/\n/)){
       let row=''
       for(const {segment} of units.segment(part)){
-        if(row && ctx.measureText(row+segment).width>w){out.push(row.trimEnd());row=segment.trimStart()}
-        else row+=segment
+        if(row && ctx.measureText(row+segment).width>w){
+          // Closing CJK punctuation should not become a one-character next line.
+          if(/^[，。；！？、：、）】」』》]/u.test(segment)){
+            const previous=[...units.segment(row.trimEnd())].map(v=>v.segment)
+            const last=previous.pop() || ''
+            if(previous.length){out.push(previous.join('').trimEnd());row=last+segment}
+            else row+=segment
+          }else{out.push(row.trimEnd());row=segment.trimStart()}
+        } else row+=segment
       }
       out.push(row.trimEnd())
     }
     return out
   }
-  function words(content,{size=11.6,weight=400,color=ink,indent=0,gap=7,keep=0}={}) {
+  function words(content,{size=11.6,weight=400,color=ink,indent=0,gap=6,keep=0}={}) {
     if(!String(content||'').trim())return
     font(size,weight,color)
-    const lh=size*1.52, rows=wrap(String(content).trim(),W-2*M-indent)
+    const lh=size*1.45, rows=wrap(String(content).trim(),W-2*M-indent)
     if(keep)room(Math.min(80,lh*rows.length+keep))
     rows.forEach(row=>{
       room(lh);font(size,weight,color)
@@ -118,7 +125,7 @@ export async function renderReportPdf(html) {
       return {width:primary.width*rate,height:primary.height*rate}
     })
     const imgHeight=Math.max(...sizes.map(s=>s.height))
-    room(imgHeight+65)
+    room(imgHeight+59)
     for(const [i,image] of images.entries()){
       const x=M+i*(col+gap), sz=sizes[i]
       if(image.primary) {
@@ -136,7 +143,7 @@ export async function renderReportPdf(html) {
         ctx.textAlign='right';ctx.fillText('較強的注意力焦點',x+col,ty+10);ctx.textAlign='left'
       }
     }
-    y+=imgHeight+65
+    y+=imgHeight+59
   }
   function table(node) {
     const headers=[...node.querySelectorAll('th')].map(x=>x.textContent.trim())
