@@ -49,6 +49,7 @@
         </button>
         <button type="button" @click="router.push({name: 'Interaction', params: {reportId: currentReportId}})">開始後續提問</button>
       </div>
+      <p v-if="archivePaused" class="archive-pause" role="status">已暫停新的雲端保存。請先下載需要保留的報告；未保存的新結果可能無法在換裝置或重新整理後找回。</p>
       <p v-if="downloadError" class="download-error" role="alert">{{ downloadError }}</p>
       <iframe title="完整結案報告正文" sandbox :srcdoc="viewerHtml"></iframe>
     </section>
@@ -91,6 +92,7 @@ import { buildMarkdownCloseout } from '../utils/layoutMarkdown.js'
 import { getProject, getGraphData } from '../api/graph'
 import { getSimulation, getRunStatus } from '../api/simulation'
 import { getReport } from '../api/report'
+import service from '../api/index.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -111,6 +113,7 @@ const reportHtml = ref('')
 const reportFilenameTitle = ref('')
 const reportFilenameDate = ref('')
 const reportPayload = shallowRef(null)
+const archivePaused = ref(false)
 const reportFormat = ref('html')
 const downloadBusy = ref(false)
 const downloadError = ref('')
@@ -301,6 +304,7 @@ watch(() => route.params.reportId, (newId) => {
 onMounted(() => {
   addLog('ReportView initialized')
   loadReportData()
+  service.get('/api/report/archive-policy').then(r=>{archivePaused.value=r.data?.automatically_archiving===false}).catch(()=>{})
 })
 </script>
 
@@ -310,6 +314,7 @@ onMounted(() => {
 .reader-toolbar button{border:1px solid #a5b9c9;background:#fff;color:#183952;border-radius:8px;padding:8px 12px;font:600 14px system-ui;cursor:pointer}
 .download-format{display:flex;align-items:center;gap:6px;color:#264457;font:600 14px system-ui}
 .download-format select{color:#183952;background:#fff;border:1px solid #a5b9c9;border-radius:8px;padding:7px;font:14px system-ui;max-width:210px}
+.archive-pause{background:#edf4f8;color:#264457;margin:0;padding:8px 14px;font:14px/1.55 system-ui}
 .download-error{padding:0 15px;color:#862e1f;font:14px/1.5 system-ui}
 .reader-toolbar button:disabled{opacity:.56;cursor:wait}
 .reader-toolbar .primary-report{background:#214e69;color:white;border-color:#214e69}

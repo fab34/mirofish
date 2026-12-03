@@ -22,6 +22,15 @@ logger = get_logger('mirofish.api.report')
 
 # ============== Report Generation API ==============
 
+@report_bp.route('/archive-policy', methods=['GET'])
+def report_archive_policy():
+    from ..services import report_checkpoint
+    return jsonify(success=True, data={
+        "existing_archive_readable": report_checkpoint.enabled(),
+        "automatically_archiving": report_checkpoint.writable(),
+    })
+
+
 @report_bp.route('/generate', methods=['POST'])
 def generate_report():
     """Generate a simulation analysis report."""

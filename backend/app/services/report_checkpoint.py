@@ -23,6 +23,12 @@ def enabled():
     return bool(os.environ.get("MIROFISH_CHECKPOINT_BUCKET") or os.environ.get("MIROFISH_CHECKPOINT_TEST_DIR"))
 
 
+def writable():
+    """A denied archive destination may stay readable without saving new data."""
+    read_only = os.environ.get("MIROFISH_CHECKPOINT_READ_ONLY", "").strip().lower()
+    return enabled() and read_only not in {"1", "true", "yes", "on"}
+
+
 def _key(kind, item_id):
     if kind not in _KINDS or not isinstance(item_id, str) or not _ID.fullmatch(item_id):
         raise ValueError("Invalid checkpoint identifier")
@@ -114,7 +120,7 @@ def _pack(kind, item_id, groups, overrides=None):
 
 
 def save_run(simulation_id, run_dir, terminal_state):
-    if not enabled():
+    if not writable():
         return
     run_dir = Path(run_dir).resolve()
     state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
@@ -183,7 +189,7 @@ def restore_report(report_id, report_dir):
 
 
 def save_report(report_id, simulation_id, report_dir):
-    if not enabled():
+    if not writable():
         return
     _pack("reports", report_id, [("reports", report_id, Path(report_dir), _REPORT_FILES.fullmatch)])
     with tempfile.TemporaryDirectory() as td:
@@ -205,7 +211,7 @@ def find_report(simulation_id):
 
 
 def delete_report(report_id, simulation_id):
-    if not enabled():
+    if not writable():
         return
     if find_report(simulation_id) == report_id:
         _delete(_key("by-run", simulation_id))
