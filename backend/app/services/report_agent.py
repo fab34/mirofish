@@ -1034,8 +1034,9 @@ class ReportAgent:
         """Write the published synthesis from bounded, verifiable source records."""
         records = self.research_actions + self.research_interviews
         ids = {row["id"] for row in records}
-        names = ("decisions", "findings", "audience", "actions", "validation")
-        defaults = ("優先判斷", "可核對的發現", "角色觀點", "建議改動", "待驗證")
+        names = ("decisions", "findings", "audience", "actions", "validation", "final")
+        defaults = ("優先判斷", "可核對的發現", "角色觀點", "建議改動", "待驗證", "最終選擇")
+        finished_titles = (*CLOSEOUT_SECTIONS, "最終建議與放行條件")
 
         def clean(value, maximum=260):
             text = self._source_text(value, maximum)
@@ -1083,6 +1084,8 @@ class ReportAgent:
                 "下列為固定 JSON 結構，每類 1–4 筆，每筆 label（短標）與 text（一到兩句）和 refs（現有 E 或 I 證據編號）。"
                 "decisions 先做什麼及不急著做什麼；findings 證據與它的限制；audience 找共通處和具體相反例；"
                 "actions 排改版優先、指出部位及具體改法；validation 提出真人任務及驗收方式。"
+                "final 直接選一個最值得採用的做法，明寫先採用、先做測試稿、或暫不定案，"
+                "同時寫保留什麼、改哪裡、什麼條件通過才放行，以及未通過要重做哪一步。不要把未測寫成已通過。"
                 "假如有多筆資料，decisions 合計須至少引用兩個不同編號。"
                 "actions 與 validation 也必須在 refs 列出該改法或驗證任務的來源，不能留空。"
                 "每類都要有內容，不可輸出空陣列。"
@@ -1108,7 +1111,7 @@ class ReportAgent:
                                                 "name": "research_closeout", "strict": True, "schema": schema}})
                         structured = checked(json.loads(raw))
                     else:
-                        retry = "重試：五個章節都要有內容。每筆（包括建議和驗證）列出有效 refs，刪除母體及量化推論。"
+                        retry = "重試：六個章節都要有內容。每筆（包括建議和驗證）列出有效 refs，刪除母體及量化推論。"
                         structured = checked(self.llm.chat_json(messages=messages + [{"role":"user","content":retry}],
                                                                temperature=0.1, max_tokens=3500))
                     break
@@ -1139,6 +1142,7 @@ class ReportAgent:
                     "先保留原稿，補上研究記錄後再排改版順序。",
                     "先取得真實試讀或可追溯的模擬記錄；不足部分不可補寫。",
                 ]
+            parts.append("暫不放行。先補足可追溯的試讀證據，再決定是否製作改版稿；未確認前保留原稿。")
         else:
             parts = [
                 "\n".join(("1. " if key in ("actions","validation") else "- ") + f"**{label}**：{content} "
@@ -1147,7 +1151,7 @@ class ReportAgent:
                 for key in names
             ]
             logger.info("STRUCTURED_RESEARCH_VERIFIED_WITH_SOURCE_IDS")
-        body = "\n\n".join(f"## {title}\n\n{body}" for title, body in zip(CLOSEOUT_SECTIONS, parts))
+        body = "\n\n".join(f"## {title}\n\n{body}" for title, body in zip(finished_titles, parts))
         return f"# {outline.title}\n\n> {outline.summary}\n\n{body}"
 
     def _research_source_appendix(self):

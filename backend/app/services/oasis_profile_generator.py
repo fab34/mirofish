@@ -10,6 +10,7 @@ Optimizations:
 
 import json
 import random
+import re
 import time
 from typing import Dict, Any, List, Optional
 from dataclasses import dataclass, field
@@ -169,7 +170,7 @@ class OasisProfileGenerator:
     # Individual entity types (require generating specific personas)
     INDIVIDUAL_ENTITY_TYPES = [
         "student", "alumni", "professor", "person", "publicfigure",
-        "expert", "faculty", "official", "journalist", "activist"
+        "expert", "faculty", "official", "journalist", "activist", "researchparticipant"
     ]
 
     # Group/organization entity types (require generating representative personas)
@@ -245,6 +246,16 @@ class OasisProfileGenerator:
                 entity_attributes=entity.attributes
             )
 
+        if entity_type == "ResearchParticipant":
+            # Legacy prompts sometimes return English profile prose. Keep the
+            # Taiwanese research brief rather than exposing an English fallback.
+            for field in ("bio", "persona"):
+                if not re.search(r"[\u3400-\u9fff]", str(profile_data.get(field, ""))):
+                    profile_data[field] = entity.summary
+            if not re.search(r"[\u3400-\u9fff]", str(profile_data.get("profession", ""))):
+                profile_data["profession"] = "模擬受眾"
+            topics = profile_data.get("interested_topics")
+            profile_data["interested_topics"] = [v for v in topics if isinstance(v,str) and re.search(r"[\u3400-\u9fff]",v)] if isinstance(topics,list) else []
         return OasisAgentProfile(
             user_id=user_id,
             user_name=user_name,
@@ -616,6 +627,7 @@ class OasisProfileGenerator:
 
 Entity Name: {entity_name}
 Entity Type: {entity_type}
+請以台灣繁體中文撰寫角色介紹、背景、職業和興趣；機器欄位名保留。ResearchParticipant 是虛構的非具名人類受眾，不是場地、物件、品牌或真人。
 Entity Summary: {entity_summary}
 Entity Attributes: {attrs_str}
 
@@ -665,6 +677,7 @@ Important:
 
 Entity Name: {entity_name}
 Entity Type: {entity_type}
+請以台灣繁體中文撰寫角色介紹、背景、職業和興趣；機器欄位名保留。ResearchParticipant 是虛構的非具名人類受眾，不是場地、物件、品牌或真人。
 Entity Summary: {entity_summary}
 Entity Attributes: {attrs_str}
 

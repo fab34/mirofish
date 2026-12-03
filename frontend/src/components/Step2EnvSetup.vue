@@ -15,7 +15,6 @@
         </div>
 
         <div class="card-content">
-          <p class="api-note">POST /api/simulation/create</p>
           <p class="description">
 建立模擬並讀取初始設定。</p>
 
@@ -49,15 +48,31 @@
           </div>
           <div class="step-status">
             <span v-if="phase > 1" class="badge success">已完成</span>
-            <span v-else-if="phase === 1" class="badge processing">{{ prepareProgress }}%</span>
+            <span v-else-if="phase === 1 && started" class="badge processing">{{ prepareProgress }}%</span>
+            <span v-else-if="phase === 1" class="badge pending">等你選擇</span>
             <span v-else class="badge pending">等待中</span>
           </div>
         </div>
 
         <div class="card-content">
-          <p class="api-note">POST /api/simulation/prepare</p>
           <p class="description">
-AI 依圖譜中的人物、情境與事件，設定角色的行為和背景。</p>
+AI 依題目建立模擬受眾。地點、物件與品牌是情境，不算受訪者。</p>
+
+          <div v-if="phase === 1 && !started" class="research-picker">
+            <fieldset>
+              <legend>選擇調研規模</legend>
+              <p>這是 AI 模擬受眾數，不是真人調查樣本。回合數之後仍可調整。</p>
+              <label v-for="option in researchPresets" :key="option.id" :class="{chosen: selectedPreset === option.id}">
+                <input v-model="selectedPreset" type="radio" name="research-preset" :value="option.id">
+                <span><strong>{{ option.title }}</strong><br>{{ option.roles }} 位模擬受眾 · {{ option.rounds }} 回合</span>
+                <span class="preset-use">{{ option.use }}</span>
+              </label>
+            </fieldset>
+            <p class="preset-note">角色 × 回合是相對工作量參考，每個平台各自運算；不是實際呼叫次數或費用。</p>
+            <p v-if="prepareError" role="alert">{{ prepareError }}</p>
+            <button type="button" class="research-confirm" @click="startPrepareSimulation">用這個規模建立受眾</button>
+          </div>
+          <p v-if="started && phase >= 1 && researchPlan" class="preset-note">已選 {{ researchPlan.title }}：{{ researchPlan.roles }} 位模擬受眾，建議 {{ researchPlan.rounds }} 回合。</p>
 
           <!-- Profiles Stats -->
           <div v-if="profiles.length > 0" class="stats-grid">
@@ -92,17 +107,18 @@ AI 依圖譜中的人物、情境與事件，設定角色的行為和背景。</
                   <span class="profile-username">@{{ profile.name || `agent_${idx}` }}</span>
                 </div>
                 <div class="profile-meta">
-                  <span class="profile-profession">{{ profile.profession || '未設定職業' }}</span>
+                  <span class="profile-profession">{{ legacyText(profile.profession, '未設定職業') }}</span>
                 </div>
-                <p class="profile-bio">{{ profile.bio || '沒有角色簡介' }}</p>
-                <div v-if="profile.interested_topics?.length" class="profile-topics">
+                <p class="profile-bio">{{ legacyText(profile.bio, profile.bio ? '這是舊版英文角色簡介，展開可查看原文。' : '沒有角色簡介') }}</p>
+                <details v-if="profile.bio && legacyText(profile.bio, null) === null" class="legacy-bio"><summary>查看原文</summary>{{ profile.bio }}</details>
+                <div v-if="profile.interested_topics?.some(t=>legacyText(t,null))" class="profile-topics">
                   <span 
-                    v-for="topic in profile.interested_topics.slice(0, 3)" 
+                    v-for="topic in profile.interested_topics.filter(t=>legacyText(t,null)).slice(0, 3)"
                     :key="topic" 
                     class="topic-tag"
                   >{{ topic }}</span>
-                  <span v-if="profile.interested_topics.length > 3" class="topic-more">
-                    +{{ profile.interested_topics.length - 3 }}
+                  <span v-if="profile.interested_topics.filter(t=>legacyText(t,null)).length > 3" class="topic-more">
+                    +{{ profile.interested_topics.filter(t=>legacyText(t,null)).length - 3 }}
                   </span>
                 </div>
               </div>
@@ -126,7 +142,6 @@ AI 依圖譜中的人物、情境與事件，設定角色的行為和背景。</
         </div>
 
         <div class="card-content">
-          <p class="api-note">POST /api/simulation/prepare</p>
           <p class="description">
 AI 依問題與素材設定時間、角色活動時段、發文頻率及初始事件。</p>
           
@@ -195,8 +210,8 @@ AI 依問題與素材設定時間、角色活動時段、發文頻率及初始�
                       <span class="agent-name">{{ agent.entity_name }}</span>
                     </div>
                     <div class="agent-tags">
-                      <span class="agent-type">{{ agent.entity_type }}</span>
-                      <span class="agent-stance" :class="'stance-' + agent.stance">{{ agent.stance }}</span>
+                      <span class="agent-type">{{ roleTypeLabel(agent.entity_type) }}</span>
+                      <span class="agent-stance" :class="'stance-' + agent.stance">{{ stanceLabel(agent.stance) }}</span>
                     </div>
                   </div>
                   
@@ -335,7 +350,7 @@ AI 依問題與素材設定時間、角色活動時段、發文頻率及初始�
                   :key="idx" 
                   class="reasoning-item"
                 >
-                  <p class="reasoning-text">{{ reason.trim() }}</p>
+                  <p class="reasoning-text">{{ localizedReason(reason) }}</p>
                 </div>
               </div>
             </div>
@@ -358,7 +373,6 @@ AI 依問題與素材設定時間、角色活動時段、發文頻率及初始�
         </div>
 
         <div class="card-content">
-          <p class="api-note">POST /api/simulation/prepare</p>
           <p class="description">
 依模擬問題建立起始事件與熱門主題。</p>
 
@@ -377,9 +391,12 @@ AI 依問題與素材設定時間、角色活動時段、發文頻率及初始�
                   </defs>
                 </svg>
 情境設定</span>
-              <p class="narrative-text">{{ simulationConfig.event_config.narrative_direction }}</p>
+              <p class="narrative-text">{{ legacyText(simulationConfig.event_config.narrative_direction, '舊版以英文保存，可展開原文。') }}</p>
             </div>
 
+            <details v-if="simulationConfig.event_config.narrative_direction && !legacyText(simulationConfig.event_config.narrative_direction,null)" class="legacy-bio">
+              <summary>查看情境原文</summary>{{ simulationConfig.event_config.narrative_direction }}
+            </details>
             <!-- Hot Topics -->
             <div class="topics-section">
               <span class="box-label">起始熱門主題</span>
@@ -398,7 +415,7 @@ AI 依問題與素材設定時間、角色活動時段、發文頻率及初始�
                   <div class="timeline-marker"></div>
                   <div class="timeline-content">
                     <div class="post-header">
-                      <span class="post-role">{{ post.poster_type }}</span>
+                      <span class="post-role">{{ roleTypeLabel(post.poster_type) }}</span>
                       <span class="post-agent-info">
                         <span class="post-id">角色 {{ post.poster_agent_id }}</span>
                         <span class="post-username">@{{ getAgentUsername(post.poster_agent_id) }}</span>
@@ -452,7 +469,7 @@ AI 依問題與素材設定時間、角色活動時段、發文頻率及初始�
                     <span class="val-unit">回合</span>
                   </div>
                   <div class="slider-meta-info">
-                    <span>以 100 位角色估算，約 {{ Math.round(customMaxRounds * 0.6) }} 分鐘</span>
+                    <span>{{ (profiles.length || expectedTotal || researchPlan?.roles || 0) * customMaxRounds }} 角色回合／每個平台（相對工作量）</span>
                   </div>
                 </div>
 
@@ -461,19 +478,19 @@ AI 依問題與素材設定時間、角色活動時段、發文頻率及初始�
                     type="range" 
                     v-model.number="customMaxRounds" 
                     min="10" 
-                    :max="autoGeneratedRounds"
-                    step="5"
+                    :max="Math.max(autoGeneratedRounds, researchPlan?.rounds || 10)"
+                    step="1"
                     class="minimal-slider"
-                    :style="{ '--percent': ((customMaxRounds - 10) / (autoGeneratedRounds - 10)) * 100 + '%' }"
+                    :style="{ '--percent': ((customMaxRounds - 10) / Math.max(1, Math.max(autoGeneratedRounds, researchPlan?.rounds || 10)-10)) * 100 + '%' }"
                   />
                   <div class="range-marks">
                     <span>10</span>
-                    <span 
+                    <span v-if="researchPlan"
                       class="mark-recommend" 
-                      :class="{ active: customMaxRounds === 40 }"
-                      @click="customMaxRounds = 40"
-                      :style="{ position: 'absolute', left: `calc(${(40 - 10) / (autoGeneratedRounds - 10) * 100}% - 30px)` }"
-                    >40（建議）</span>
+                      :class="{ active: customMaxRounds === researchPlan.rounds }"
+                      @click="customMaxRounds = researchPlan.rounds"
+                      :style="{ position: 'absolute', left: `calc(${(researchPlan.rounds - 10) / Math.max(1, Math.max(autoGeneratedRounds,researchPlan.rounds)-10) * 100}% - 30px)` }"
+                    >{{ researchPlan.rounds }}（建議）</span>
                     <span>{{ autoGeneratedRounds }}</span>
                   </div>
                 </div>
@@ -626,8 +643,9 @@ AI 依問題與素材設定時間、角色活動時段、發文頻率及初始�
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { stanceLabel, roleTypeLabel, stageLabel, legacyText } from '../utils/zhTwSimulation.js'
 import { 
-  prepareSimulation, 
+  prepareSimulation, getSimulation,
   getPrepareStatus, 
   getSimulationProfilesRealtime,
   getSimulationConfig,
@@ -641,9 +659,31 @@ const props = defineProps({
   systemLogs: Array
 })
 
+const localizedReason = value => {
+  const text = String(value || '').trim().replace(/^Time config:/i,'時段安排：')
+    .replace(/^Event config:/i,'事件安排：').replace(/^Agent config:/i,'角色設定：')
+    .replace(/^Platform config:/i,'平台設定：').replace(/Success/g,'已完成')
+  return /[A-Za-z ]{12,}/.test(text) ? '已設定（舊版依據為英文）' : text
+}
 const emit = defineEmits(['go-back', 'next-step', 'add-log', 'update-status'])
 
 // State
+const researchPresets = [
+  {id:'quick', title:'快速', roles:8, rounds:12, use:'初步找問題 · 96 角色回合'},
+  {id:'standard', title:'標準（建議）', roles:16, rounds:24, use:'比較方案 · 384 角色回合'},
+  {id:'deep', title:'深入', roles:32, rounds:36, use:'檢視受眾差異 · 1,152 角色回合'}
+]
+const selectedPreset = ref('standard')
+const recordedPreset = ref(null)
+const started = ref(false)
+const prepareError = ref('')
+const researchPlan = computed(()=>researchPresets.find(x=>x.id===recordedPreset.value))
+const usePreset = id=>{
+  const plan=researchPresets.find(p=>p.id===id)
+  if(!plan)return
+  recordedPreset.value=id;selectedPreset.value=id
+  useCustomRounds.value=true;customMaxRounds.value=plan.rounds
+}
 const phase = ref(0) // 0: init, 1: generating personas, 2: generating config, 3: complete
 const taskId = ref(null)
 const prepareProgress = ref(0)
@@ -738,10 +778,10 @@ const handleStartSimulation = () => {
   if (useCustomRounds.value) {
     // User custom rounds, pass max_rounds param
     params.maxRounds = customMaxRounds.value
-    addLog(`Starting simulation with custom rounds: ${customMaxRounds.value}`)
+    addLog(`即將模擬的回合數：${customMaxRounds.value}`)
   } else {
-    // User keeps auto-generated rounds, no max_rounds param
-    addLog(`Starting simulation with auto-configured rounds: ${autoGeneratedRounds.value}`)
+    // Preserve the chosen budget unless the user opts into the generated schedule.
+    addLog(`使用自動回合數：${autoGeneratedRounds.value}`)
   }
   
   emit('next-step', params)
@@ -761,45 +801,50 @@ const selectProfile = (profile) => {
 // Auto-start simulation preparation
 const startPrepareSimulation = async () => {
   if (!props.simulationId) {
-    addLog('Error: missing simulationId')
+    addLog('找不到這次模擬的編號')
     emit('update-status', 'error')
     return
   }
   
+  if (started.value) return
+  started.value = true
+  prepareError.value = ''
+  usePreset(selectedPreset.value)
   // Complete step 1, begin step 2
   phase.value = 1
-  addLog(`Simulation instance created: ${props.simulationId}`)
-  addLog('Preparing simulation environment...')
+  addLog(`已建立模擬：${props.simulationId}`)
+  addLog('正在準備模擬環境…')
   emit('update-status', 'processing')
   
   try {
     const res = await prepareSimulation({
       simulation_id: props.simulationId,
+      research_preset: selectedPreset.value,
       use_llm_for_profiles: true,
       parallel_profile_count: 5
     })
     
     if (res.success && res.data) {
       if (res.data.already_prepared) {
-        addLog('Detected existing completed preparation, using it directly')
+        addLog('已載入先前完成的設定')
         await loadPreparedData()
         return
       }
       
       taskId.value = res.data.task_id
-      addLog(`Preparation task started`)
-      addLog(`  └─ Task ID: ${res.data.task_id}`)
+      addLog(`已開始建立模擬受眾`)
+      addLog(`背景工作編號：${res.data.task_id}`)
       
       // Set expected total agents immediately (from prepare API response)
       if (res.data.expected_entities_count) {
         expectedTotal.value = res.data.expected_entities_count
-        addLog(`Read ${res.data.expected_entities_count} entities from Kuzu graph`)
+        addLog(`預計建立 ${res.data.expected_entities_count} 位模擬受眾`)
         if (res.data.entity_types && res.data.entity_types.length > 0) {
-          addLog(`  └─ Entity types: ${res.data.entity_types.join(', ')}`)
+          addLog(`角色類型：${res.data.entity_types.map(roleTypeLabel).join('、')}`)
         }
       }
 
-      addLog('Starting progress polling...')
+      addLog('正在讀取建立進度…')
       // Start polling progress
       startPolling()
       // Start realtime profile fetching
@@ -809,7 +854,9 @@ const startPrepareSimulation = async () => {
       emit('update-status', 'error')
     }
   } catch (err) {
-    addLog(`Preparation error: ${err.message}`)
+    started.value = false
+    prepareError.value = '無法建立模擬受眾。請確認連線後重試。'
+    addLog(prepareError.value)
     emit('update-status', 'error')
   }
 }
@@ -850,11 +897,11 @@ const pollPrepareStatus = async () => {
       
       // Update progress
       prepareProgress.value = data.progress || 0
-      progressMessage.value = data.message || ''
+      progressMessage.value = stageLabel(data.progress_detail?.current_stage)
       
       // Parse stage info and output detailed logs
       if (data.progress_detail) {
-        currentStage.value = data.progress_detail.current_stage_name || ''
+        currentStage.value = data.progress_detail.current_stage || ''
         
         // Output detailed progress logs (avoid duplicates)
         const detail = data.progress_detail
@@ -863,9 +910,9 @@ const pollPrepareStatus = async () => {
           lastLoggedMessage = logKey
           const stageInfo = `[${detail.stage_index}/${detail.total_stages}]`
           if (detail.total_items > 0) {
-            addLog(`${stageInfo} ${detail.current_stage_name}: ${detail.current_item}/${detail.total_items} - ${detail.item_description}`)
+            addLog(`${stageInfo} ${stageLabel(detail.current_stage)}：${detail.current_item}/${detail.total_items}`)
           } else {
-            addLog(`${stageInfo} ${detail.current_stage_name}: ${detail.item_description}`)
+            addLog(`${stageInfo} ${stageLabel(detail.current_stage)}`)
           }
         }
       } else if (data.message) {
@@ -877,18 +924,21 @@ const pollPrepareStatus = async () => {
         // Output message log (avoid duplicates)
         if (data.message !== lastLoggedMessage) {
           lastLoggedMessage = data.message
-          addLog(data.message)
+          addLog(stageLabel(data.progress_detail?.current_stage))
         }
       }
       
       // Check if completed
       if (data.status === 'completed' || data.status === 'ready' || data.already_prepared) {
-        addLog('✓ Preparation completed')
+        addLog('模擬環境準備完成')
         stopPolling()
         stopProfilesPolling()
         await loadPreparedData()
       } else if (data.status === 'failed') {
-        addLog(`✗ Preparation failed: ${data.error || 'Unknown error'}`)
+        started.value = false
+        prepareError.value = '這次未能建立受眾，請重試。'
+        emit('update-status', 'error')
+        addLog(prepareError.value)
         stopPolling()
         stopProfilesPolling()
       }
@@ -1001,7 +1051,7 @@ const fetchConfigRealtime = async () => {
 
         stopConfigPolling()
         phase.value = 4
-        addLog('✓ Environment setup complete, ready to start simulation')
+        addLog('✓ 環境設定完成，可以開始模擬')
         emit('update-status', 'completed')
       }
     }
@@ -1012,11 +1062,11 @@ const fetchConfigRealtime = async () => {
 
 const loadPreparedData = async () => {
   phase.value = 2
-  addLog('Loading existing config data...')
+  addLog('正在載入模擬設定…')
 
   // Final fetch of profiles
   await fetchProfilesRealtime()
-  addLog(`Loaded ${profiles.value.length} agent personas`)
+  addLog(`已載入 ${profiles.value.length} 位模擬受眾`)
 
   // Fetch config (using realtime endpoint)
   try {
@@ -1024,7 +1074,8 @@ const loadPreparedData = async () => {
     if (res.success && res.data) {
       if (res.data.config_generated && res.data.config) {
         simulationConfig.value = res.data.config
-        addLog('✓ Simulation config loaded successfully')
+        if (res.data.config.research_plan?.preset && !recordedPreset.value) usePreset(res.data.config.research_plan.preset)
+        addLog('已載入模擬設定')
 
         // Show detailed config summary
         if (res.data.summary) {
@@ -1033,17 +1084,17 @@ const loadPreparedData = async () => {
           addLog(`  └─ Initial posts: ${res.data.summary.initial_posts_count}`)
         }
 
-        addLog('✓ Environment setup complete, ready to start simulation')
+        addLog('✓ 環境設定完成，可以開始模擬')
         phase.value = 4
         emit('update-status', 'completed')
       } else {
         // Config not yet generated, start polling
-        addLog('Config generating, starting poll...')
+        addLog('正在產生設定，完成後將自動顯示。')
         startConfigPolling()
       }
     }
   } catch (err) {
-    addLog(`Failed to load config: ${err.message}`)
+    addLog(`無法載入模擬設定：${err.message}`)
     emit('update-status', 'error')
   }
 }
@@ -1058,13 +1109,33 @@ watch(() => props.systemLogs?.length, () => {
   })
 })
 
-onMounted(() => {
-  // Auto-start preparation flow
-  if (props.simulationId) {
-    addLog('Step2 environment setup initializing')
-    startPrepareSimulation()
-  }
-})
+let loadedId = null
+const restorePreparation = async (id) => {
+  if (!id || loadedId === id) return
+  loadedId = id
+  phase.value = 1
+  emit('update-status', 'waiting')
+  try {
+    const response = await getSimulation(id)
+    if (loadedId !== id) return
+    const state = response.data
+    if (state.research_preset) usePreset(state.research_preset)
+    expectedTotal.value = state.entities_count || null
+    if (state.config_generated) {
+      started.value = true
+      await loadPreparedData()
+    } else if (state.status === 'preparing' && state.research_task_id) {
+      started.value = true
+      emit('update-status', 'processing')
+      taskId.value = state.research_task_id
+      startPolling()
+      startProfilesPolling()
+    }
+  } catch { /* The chooser remains available for a new environment. */ }
+}
+onMounted(()=>restorePreparation(props.simulationId))
+watch(()=>props.simulationId, restorePreparation)
+
 
 onUnmounted(() => {
   stopPolling()
@@ -1074,6 +1145,14 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.research-picker{margin:18px 0;padding:14px;border:1px solid #dce6ee;border-radius:12px;background:#f6f9fb;color:#223d51;font-size:15px}
+.research-picker fieldset{border:0;margin:0;padding:0}.research-picker legend{font-size:19px;font-weight:750}
+.research-picker label{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:11px 12px;margin:8px 0;border:1px solid #c9d8e3;border-radius:8px;background:#fff;cursor:pointer}
+.research-picker .chosen{border-color:#225975;background:#ecf4f9}
+.preset-use{margin-left:auto;font-size:14px;color:#3e5869}.preset-note,.legacy-bio{font-size:14px;color:#405866}
+.research-confirm{padding:8px 12px;background:#1d516e;color:white;border:0;border-radius:7px;font:650 15px system-ui;cursor:pointer}
+@media(max-width:660px){.preset-use{margin-left:25px}}
+
 .env-setup-panel {
   height: 100%;
   display: flex;

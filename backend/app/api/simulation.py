@@ -219,6 +219,7 @@ def prepare_simulation():
             use_llm_for_profiles=data.get('use_llm_for_profiles', True),
             parallel_profile_count=data.get('parallel_profile_count', 5),
             force_regenerate=data.get('force_regenerate', False),
+            research_preset=data.get('research_preset'),
         )
 
         return jsonify({

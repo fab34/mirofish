@@ -56,6 +56,8 @@ class SimulationState:
     # Preparation phase data
     entities_count: int = 0
     profiles_count: int = 0
+    research_preset: Optional[str] = None
+    research_task_id: Optional[str] = None
     entity_types: List[str] = field(default_factory=list)
     
     # Configuration generation info
@@ -85,6 +87,8 @@ class SimulationState:
             "status": self.status.value,
             "entities_count": self.entities_count,
             "profiles_count": self.profiles_count,
+            "research_preset": self.research_preset,
+            "research_task_id": self.research_task_id,
             "entity_types": self.entity_types,
             "config_generated": self.config_generated,
             "config_reasoning": self.config_reasoning,
@@ -105,6 +109,8 @@ class SimulationState:
             "status": self.status.value,
             "entities_count": self.entities_count,
             "profiles_count": self.profiles_count,
+            "research_preset": self.research_preset,
+            "research_task_id": self.research_task_id,
             "entity_types": self.entity_types,
             "config_generated": self.config_generated,
             "error": self.error,
@@ -178,6 +184,8 @@ class SimulationManager:
             status=SimulationStatus(data.get("status", "created")),
             entities_count=data.get("entities_count", 0),
             profiles_count=data.get("profiles_count", 0),
+            research_preset=data.get("research_preset"),
+            research_task_id=data.get("research_task_id"),
             entity_types=data.get("entity_types", []),
             config_generated=data.get("config_generated", False),
             config_reasoning=data.get("config_reasoning", ""),
@@ -236,7 +244,8 @@ class SimulationManager:
         defined_entity_types: Optional[List[str]] = None,
         use_llm_for_profiles: bool = True,
         progress_callback: Optional[callable] = None,
-        parallel_profile_count: int = 3
+        parallel_profile_count: int = 3,
+        research_preset: Optional[str] = None,
     ) -> SimulationState:
         """
         Prepare simulation environment (fully automated)
@@ -285,6 +294,12 @@ class SimulationManager:
                 enrich_with_edges=True
             )
             
+            if research_preset:
+                from .research_presets import audience_entities
+                filtered.entities = audience_entities(simulation_requirement, document_text, research_preset)
+                filtered.filtered_count = len(filtered.entities)
+                filtered.entity_types = {"ResearchParticipant"}
+            state.research_preset = research_preset
             state.entities_count = filtered.filtered_count
             state.entity_types = list(filtered.entity_types)
             
@@ -423,7 +438,21 @@ class SimulationManager:
             # Save configuration file
             config_path = os.path.join(sim_dir, "simulation_config.json")
             with open(config_path, 'w', encoding='utf-8') as f:
-                f.write(sim_params.to_json())
+                if research_preset:
+                    from .research_presets import PRESETS
+                    compiled = json.loads(sim_params.to_json())
+                    plan = PRESETS[research_preset]
+                    compiled["research_plan"] = {"preset": research_preset, **plan}
+                    timing = compiled["time_config"]
+                    minutes = max(1, int(timing.get("minutes_per_round", 60)))
+                    required_hours = (plan["rounds"] * minutes + 59) // 60
+                    timing["total_simulation_hours"] = max(required_hours, int(timing.get("total_simulation_hours", 0)))
+                    for agent in compiled.get("agent_configs", []):
+                        agent["stance"] = "observer"
+                        agent["sentiment_bias"] = 0.0
+                    json.dump(compiled, f, ensure_ascii=False, indent=2)
+                else:
+                    f.write(sim_params.to_json())
             
             state.config_generated = True
             state.config_reasoning = sim_params.generation_reasoning

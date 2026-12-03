@@ -111,7 +111,8 @@ const statusClass = computed(() => {
 const statusText = computed(() => {
   if (currentStatus.value === 'error') return '發生錯誤'
   if (currentStatus.value === 'completed') return '就緒'
-  return 'Preparing'
+  if (currentStatus.value === 'waiting') return '等你選擇規模'
+  return '準備模擬中'
 })
 
 // --- Helpers ---
@@ -146,13 +147,13 @@ const handleGoBack = () => {
 }
 
 const handleNextStep = (params = {}) => {
-  addLog('Entering Step 3: Start Simulation')
+  addLog('進入第 3 步：開始模擬')
 
   // Log simulation rounds config
   if (params.maxRounds) {
-    addLog(`Custom simulation rounds: ${params.maxRounds} rounds`)
+    addLog(`自訂回合數：${params.maxRounds} rounds`)
   } else {
-    addLog('Using auto-configured simulation rounds')
+    addLog('使用自動設定的回合數')
   }
 
   // Build route params

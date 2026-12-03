@@ -42,11 +42,18 @@ class PrepareSimulationTool:
         parallel_profile_count: int = 5,
         force_regenerate: bool = False,
         session_id: Optional[str] = None,
+        research_preset: Optional[str] = None,
     ) -> Dict[str, Any]:
+        from ..services.research_presets import PRESETS, validate_research_preset
+        research_preset = validate_research_preset(research_preset)
         state = self.simulation_store.get(simulation_id)
         if not state:
             raise FileNotFoundError(f"Simulation not found: {simulation_id}")
 
+        if state.status == SimulationStatus.PREPARING and state.research_task_id and not force_regenerate:
+            return {"simulation_id": simulation_id, "session_id": session_id, "status": "preparing",
+                    "task_id": state.research_task_id, "already_prepared": False,
+                    "expected_entities_count": state.entities_count}
         if not force_regenerate:
             is_prepared, prepare_info = check_simulation_prepared(simulation_id)
             if is_prepared:
@@ -89,18 +96,20 @@ class PrepareSimulationTool:
                 simulation_id=simulation_id,
             ) or session
 
-        try:
-            reader = KuzuEntityReader()
-            filtered_preview = reader.filter_defined_entities(
-                graph_id=state.graph_id,
-                defined_entity_types=entity_types,
-                enrich_with_edges=False,
-            )
-            state.entities_count = filtered_preview.filtered_count
-            state.entity_types = list(filtered_preview.entity_types)
-            logger.info(f"Expected entity count for {simulation_id}: {state.entities_count}")
-        except Exception as exc:
-            logger.warning(f"Failed to prefetch entity count for {simulation_id}: {exc}")
+        if research_preset:
+            state.entities_count = PRESETS[research_preset]["roles"]
+            state.entity_types = ["ResearchParticipant"]
+        else:
+            try:
+                reader = KuzuEntityReader()
+                filtered_preview = reader.filter_defined_entities(
+                    graph_id=state.graph_id, defined_entity_types=entity_types, enrich_with_edges=False,
+                )
+                state.entities_count = filtered_preview.filtered_count
+                state.entity_types = list(filtered_preview.entity_types)
+                logger.info(f"Expected entity count for {simulation_id}: {state.entities_count}")
+            except Exception as exc:
+                logger.warning(f"Failed to prefetch entity count for {simulation_id}: {exc}")
 
         task_id = self.task_manager.create_task(
             task_type="simulation_prepare",
@@ -112,6 +121,8 @@ class PrepareSimulationTool:
         )
 
         state.status = SimulationStatus.PREPARING
+        state.research_preset = research_preset
+        state.research_task_id = task_id
         self.simulation_store.save(state)
 
         def run_prepare():
@@ -182,6 +193,7 @@ class PrepareSimulationTool:
                     use_llm_for_profiles=use_llm_for_profiles,
                     progress_callback=progress_callback,
                     parallel_profile_count=parallel_profile_count,
+                    research_preset=research_preset,
                 )
 
                 self.session_manager.attach(session.session_id, metadata={"phase": "simulation_ready"})
