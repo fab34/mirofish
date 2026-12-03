@@ -349,7 +349,7 @@
 
                 <!-- Footer: Elapsed Time + Action Buttons -->
                 <div class="timeline-footer" v-if="log.elapsed_seconds || (log.action === 'tool_call' && log.details?.parameters) || log.action === 'tool_result' || (log.action === 'llm_response' && log.details?.response)">
-                  <span v-if="log.elapsed_seconds" class="elapsed-badge">+{{ log.elapsed_seconds.toFixed(1) }}s</span>
+                  <span v-if="log.elapsed_seconds" class="elapsed-badge">+{{ log.elapsed_seconds.toFixed(1) }} 秒</span>
                   <span v-else class="elapsed-placeholder"></span>
                   
                   <div class="footer-actions">
@@ -385,10 +385,12 @@
     <!-- Bottom Console Logs -->
     <div class="console-logs">
       <div class="log-header">
-        <span class="log-title">詳細處理紀錄</span>
+        <button type="button" class="log-title console-toggle" :aria-expanded="showRawConsole" @click="showRawConsole = !showRawConsole">
+          {{ showRawConsole ? '收合原始處理紀錄' : '查看原始處理紀錄' }}
+        </button>
         <span class="log-id">{{ reportId || '尚無報告' }}</span>
       </div>
-      <div class="log-content" ref="logContent">
+      <div v-show="showRawConsole" class="log-content" ref="logContent">
         <div class="log-line" v-for="(log, idx) in consoleLogs" :key="idx">
           <span class="log-msg" :class="getLogLevelClass(log)">{{ log }}</span>
         </div>
@@ -410,6 +412,7 @@ const twControlWords = value => String(value ?? '')
   .replace(/\bQuestion\s*(\d+)\s*:/gi,'第 $1 題：')
   .replace(/Starting report outline planning/gi,'正在規劃大綱')
   .replace(/Outline planning completed/gi,'大綱規劃完成')
+const showRawConsole = ref(false)
 const deviceCanTranslate = typeof globalThis.Translator?.create === 'function'
 const deviceTranslator = shallowRef(null)
 const deviceStartBusy = ref(false)
@@ -2309,6 +2312,7 @@ watch(() => props.reportId, (newId) => {
 </script>
 
 <style scoped>
+.console-toggle { background:transparent; color:inherit; border:0; font:inherit; cursor:pointer; text-decoration:underline; }
 .device-tw-controls { margin:12px 0; color:#40576b; font-size:14px; }
 .device-tw-controls button { border:1px solid #aac2d2; background:#f2f7fa; color:#18425b; border-radius:7px; padding:7px 10px; font:600 14px system-ui; cursor:pointer; }
 .device-tw-controls p { margin:5px 0; }
