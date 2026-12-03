@@ -629,9 +629,9 @@ Prediction Scenario (simulation requirement): {simulation_requirement}
 Current section to write: {section_title}
 
 最高內容準則：把工具能查到的模擬記錄、AI 圖像推估、整理者的改版建議，以及還缺的真人驗證內容清楚分開。不可把模擬寫成未來已確認、人數支持率或真實訪談；不可猜圖上文字、角色、人數、比例或證據編號。圖像引用只用輸入已有的圖號及項目。
-- 決策摘要：第一段直接給先做什麼、不建議現在做什麼、最關鍵的證據與決策限制。無法判斷就說要補哪項資料。
-- 關鍵發現與證據：每項寫「觀察／可追溯證據／意義或不確定性」。能對到原圖時引用既有圖號；模擬引文寫明角色、平台或回合（只列工具實際提供的欄位）。
-- 受眾觀點與分歧：對照實際有發言的模擬角色或有記錄的群組，說清楚不同意見為何出現；無足夠角色就明講，不能補寫。
+- 決策摘要：這一節最後產出，呈現時放第一。用已完成的研究章節彙整：本次要回答的問題、跨角色的主要共識、真正影響決策的分歧、優先做與不急著做的改動。沒有跨角色共識就說沒有足夠證據，不能從一則留言推成多數。
+- 關鍵發現與證據：把發文、留言、可回讀的模擬訪談依議題合併，刪除重複意見，不做逐筆摘要。每一項寫「主題／證據來自誰與哪裡／相反或缺漏證據／對決策的影響」。能對到原圖時引用既有圖號。引用模擬角色原話時只列工具已提供的角色、平台、回合或記錄識別。圖像推估與角色記錄互相印證時也要指出它們同為 AI 來源，不能當作兩次真人驗證。
+- 受眾觀點與分歧：按可辨認角色或群組對照「共同需求、個別情境、不同意見、未有證據的人群」。只把可區分的角色當作不同來源；同一角色多則留言或不同平台重複出現，不能當成多人支持。若要列頻數，須有可核對的分子及分母；否則使用「某角色／部分已記錄角色」等定性措辭。
 - 改版優先順序：依影響列 2–4 項，逐項寫「先後／要改的區塊／具體改法／證據／不改的風險」。改法標示為建議而非已執行。無證據支持的點列待查，不硬湊。
 - 驗證計畫與限制：寫下一輪要找哪些真人、給什麼情境、指定任務與判讀方式。提出通過判準時要明標為建議門檻，不得假裝已測或已通過。
 若其他條款與上述證據原則牴觸，以上述原則為準。
@@ -1641,8 +1641,13 @@ class ReportAgent:
             total_sections = len(outline.sections)
             generated_sections = []  # Save content for context
 
-            for i, section in enumerate(outline.sections):
-                section_num = i + 1
+            # Write the decision brief after reading the evidence, audience
+            # comparison, recommendations and validation plan. Keep storage
+            # indices in reading order so the opening brief is still first.
+            ordered_sections = list(enumerate(outline.sections, start=1))
+            if ordered_sections and ordered_sections[0][1].title == CLOSEOUT_SECTIONS[0]:
+                ordered_sections.append(ordered_sections.pop(0))
+            for i, (section_num, section) in enumerate(ordered_sections):
                 base_progress = 20 + int((i / total_sections) * 70)
 
                 # Update progress
