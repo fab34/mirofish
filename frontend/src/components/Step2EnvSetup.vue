@@ -662,7 +662,7 @@ const props = defineProps({
 const localizedReason = value => {
   const text = String(value || '').trim().replace(/^Time config:/i,'時段安排：')
     .replace(/^Event config:/i,'事件安排：').replace(/^Agent config:/i,'角色設定：')
-    .replace(/^Platform config:/i,'平台設定：').replace(/Success/g,'已完成')
+    .replace(/^Platform config:/i,'平台設定：').replace(/Success/g,'已完成')
   return /[A-Za-z ]{12,}/.test(text) ? '已設定（舊版依據為英文）' : text
 }
 const emit = defineEmits(['go-back', 'next-step', 'add-log', 'update-status'])
@@ -1034,7 +1034,7 @@ const fetchConfigRealtime = async () => {
           addLog(`  ├─ Duration: ${data.summary.simulation_hours} hours`)
           addLog(`  ├─ Initial posts: ${data.summary.initial_posts_count}`)
           addLog(`  ├─ Hot topics: ${data.summary.hot_topics_count}`)
-          addLog(`  └─ Platform config: Twitter ${data.summary.has_twitter_config ? '✓' : '✗'}, Reddit ${data.summary.has_reddit_config ? '✓' : '✗'}`)
+          addLog(`  └─ 平台設定：資訊廣場 ${data.summary.has_twitter_config ? '✓' : '✗'}，主題社群 ${data.summary.has_reddit_config ? '✓' : '✗'}`)
         }
 
         // Show time config details
