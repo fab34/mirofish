@@ -29,7 +29,8 @@ ENV PYTHONUNBUFFERED=1 \
     FLASK_PORT=5001
 
 COPY backend/requirements.txt ./backend/requirements.txt
-RUN uv pip install --system -r backend/requirements.txt
+RUN uv pip install --system -r backend/requirements.txt \
+ && python -c "from mcp.server import FastMCP; from camel.models import ModelFactory; from oasis import generate_twitter_agent_graph, generate_reddit_agent_graph"
 
 COPY backend/ ./backend/
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist

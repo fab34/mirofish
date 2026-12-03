@@ -22,6 +22,8 @@ kuzu>=0.8.0
 # ============= OASIS Social Simulation =============
 camel-oasis==0.2.5
 camel-ai==0.2.78
+# This CAMEL release still imports the v1 FastMCP interfaces.
+mcp==1.30.0
 
 # ============= File Processing =============
 PyMuPDF>=1.24.0

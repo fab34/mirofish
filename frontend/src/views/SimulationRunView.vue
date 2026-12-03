@@ -115,7 +115,7 @@ const statusClass = computed(() => {
 })
 
 const statusText = computed(() => {
-  if (currentStatus.value === 'error') return 'Error'
+  if (currentStatus.value === 'error') return '模擬失敗'
   if (currentStatus.value === 'completed') return 'Completed'
   return 'Running'
 })

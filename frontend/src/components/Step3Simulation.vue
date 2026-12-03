@@ -103,6 +103,11 @@
       </div>
     </div>
 
+    <div v-if="startError" class="simulation-failure" role="alert">
+      這輪模擬未完成，沒有可產出的結果報告。
+      <button type="button" @click="emit('go-back')">返回環境設定</button>
+    </div>
+
     <!-- Main Content: Dual Timeline -->
     <div class="main-content-area" ref="scrollContainer">
       <!-- Timeline Header -->
@@ -496,6 +501,14 @@ const fetchRunStatus = async () => {
       const data = res.data
       
       runStatus.value = data
+      if (data.runner_status === 'failed') {
+        startError.value = 'simulation_failed'
+        phase.value = 0
+        stopPolling()
+        addLog('這輪模擬已停止，沒有完成。')
+        emit('update-status', 'error')
+        return
+      }
       
       // Detect round changes per platform and output logs
       if (data.twitter_current_round > prevTwitterRound.value) {
@@ -697,6 +710,8 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.simulation-failure { padding: 12px 16px; font-size: 14px; color: #8d240f; background: #fff1ed; }
+.simulation-failure button { font: inherit; margin-left: 8px; }
 .simulation-panel {
   height: 100%;
   display: flex;
