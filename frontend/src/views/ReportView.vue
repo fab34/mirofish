@@ -37,9 +37,19 @@
 
     <section v-if="showFinished && reportHtml" class="finished-reader" aria-label="完整結案報告">
       <div class="reader-toolbar">
-        <button type="button" class="primary-report" @click="downloadPreparedReport(reportHtml, reportFilenameTitle, reportFilenameDate)">下載完整 HTML</button>
+        <label class="download-format">下載格式
+          <select v-model="reportFormat" :disabled="downloadBusy" aria-label="下載格式">
+            <option value="html">HTML · 圖文與可點目錄</option>
+            <option value="md">Markdown（.md）· 可編輯文字</option>
+            <option value="pdf">PDF · 固定版面，可列印</option>
+          </select>
+        </label>
+        <button type="button" class="primary-report" :disabled="downloadBusy" @click="exportFinishedReport">
+          {{ downloadBusy ? '正在製作 PDF…' : '下載' }}
+        </button>
         <button type="button" @click="router.push({name: 'Interaction', params: {reportId: currentReportId}})">開始後續提問</button>
       </div>
+      <p v-if="downloadError" class="download-error" role="alert">{{ downloadError }}</p>
       <iframe title="完整結案報告正文" sandbox :srcdoc="viewerHtml"></iframe>
     </section>
     <!-- Main Content Area -->
@@ -71,12 +81,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, shallowRef, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GraphPanel from '../components/GraphPanel.vue'
 import Step4Report from '../components/Step4Report.vue'
 import { readLayoutEvidence } from '../store/layoutEvidence.js'
-import { downloadPreparedReport, prepareLayoutReport } from '../utils/layoutReport.js'
+import { downloadPreparedReport, downloadReportBlob, prepareLayoutReport } from '../utils/layoutReport.js'
+import { buildMarkdownCloseout } from '../utils/layoutMarkdown.js'
 import { getProject, getGraphData } from '../api/graph'
 import { getSimulation, getRunStatus } from '../api/simulation'
 import { getReport } from '../api/report'
@@ -99,6 +110,32 @@ const evidenceProjectId = ref(null)
 const reportHtml = ref('')
 const reportFilenameTitle = ref('')
 const reportFilenameDate = ref('')
+const reportPayload = shallowRef(null)
+const reportFormat = ref('html')
+const downloadBusy = ref(false)
+const downloadError = ref('')
+async function exportFinishedReport(){
+  if(!reportHtml.value || !reportPayload.value || downloadBusy.value)return
+  downloadError.value=''
+  const title=reportFilenameTitle.value, day=reportFilenameDate.value, format=reportFormat.value
+  const frame=reportHtml.value, data=reportPayload.value
+  if(format==='html'){downloadPreparedReport(frame,title,day);return}
+  if(format==='md'){
+    const blob=new Blob([buildMarkdownCloseout(data)],{type:'text/markdown;charset=utf-8'})
+    downloadReportBlob(blob,title,day,'md');return
+  }
+  if(format==='pdf'){
+    downloadBusy.value=true
+    try {
+      const {renderReportPdf} = await import('../utils/layoutPrintPdf.js')
+      const blob = await renderReportPdf(frame)
+      if(frame===reportHtml.value)downloadReportBlob(blob,title,day,'pdf')
+    } catch {
+      if(frame===reportHtml.value)downloadError.value='這份 PDF 未能產出。你可以重試，或改下載 HTML 保留原圖與熱力圖。'
+    } finally { downloadBusy.value=false }
+  }
+}
+
 const showFinished = ref(false)
 // Relative fragment links otherwise resolve against the hosting app, not srcdoc.
 const viewerHtml = computed(() => reportHtml.value.replace("<head>", "<head><base href=\"about:srcdoc\">"))
@@ -201,13 +238,15 @@ const loadReportData = async () => {
           readLayoutEvidence(evidenceProjectId.value),
           simulationId.value ? getRunStatus(simulationId.value).then(r=>r.data).catch(()=>null) : null
         ])
-        const doc = await prepareLayoutReport({title:reportData.outline?.title || 'MiroFish 結案報告',
+        const payload = {title:reportData.outline?.title || 'MiroFish 結案報告',
           summary:reportData.outline?.summary || '', markdown:reportData.markdown_content,
           images, run:run || {}, imageProject:imageProject.value,
-          completedAt:reportData.completed_at, reportId:currentReportId.value})
+          completedAt:reportData.completed_at, reportId:currentReportId.value}
+        const doc = await prepareLayoutReport(payload)
         if(token!==loadSequence)return
         reportFilenameTitle.value = reportData.outline?.title || projectData.value?.name || ''
         reportFilenameDate.value = reportData.completed_at || ''
+        reportPayload.value = payload
         reportHtml.value = doc
         showFinished.value = true
       }
@@ -251,6 +290,8 @@ watch(() => route.params.reportId, (newId) => {
     reportHtml.value = ''
     reportFilenameTitle.value = ''
     reportFilenameDate.value = ''
+    reportPayload.value = null
+    downloadError.value = ''
     showFinished.value = false
     currentStatus.value = 'processing'
     loadReportData()
@@ -267,6 +308,10 @@ onMounted(() => {
 .finished-reader{flex:1;min-height:0;display:flex;flex-direction:column;background:#fff}
 .reader-toolbar{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:9px clamp(12px,3vw,28px);border-bottom:1px solid #dce7ef}
 .reader-toolbar button{border:1px solid #a5b9c9;background:#fff;color:#183952;border-radius:8px;padding:8px 12px;font:600 14px system-ui;cursor:pointer}
+.download-format{display:flex;align-items:center;gap:6px;color:#264457;font:600 14px system-ui}
+.download-format select{color:#183952;background:#fff;border:1px solid #a5b9c9;border-radius:8px;padding:7px;font:14px system-ui;max-width:210px}
+.download-error{padding:0 15px;color:#862e1f;font:14px/1.5 system-ui}
+.reader-toolbar button:disabled{opacity:.56;cursor:wait}
 .reader-toolbar .primary-report{background:#214e69;color:white;border-color:#214e69}
 .finished-reader iframe{width:100%;flex:1;border:0;display:block;min-height:0}
 @media (max-width:560px){.header-center{position:static;transform:none}.app-header{gap:7px;padding:0 8px}.workflow-step,.step-divider{display:none}.switch-btn{font-size:14px;padding:4px 5px}.header-left .brand{font-size:14px}}

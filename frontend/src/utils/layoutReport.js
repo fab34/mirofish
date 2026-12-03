@@ -18,7 +18,15 @@ export function reportTextHtml(markdown) {
       while(lines[i+1]?.match(list)&&Boolean(lines[i+1].match(list)[1])===Boolean(m[1]))entries.push(lines[++i].match(list)[2])
       out.push('<'+tag+'>'+entries.map(v=>'<li>'+inline(v)+'</li>').join('')+'</'+tag+'>');continue }
     if(x.startsWith('>')){const q=[x.replace(/^>\s*/,'')];while(lines[i+1]?.trim().startsWith('>'))q.push(lines[++i].trim().replace(/^>\s*/,''));out.push('<blockquote>'+q.map(inline).join('<br>')+'</blockquote>');continue}
-    const h=x.match(/^#{1,6}\s+(.*)$/);out.push(h?'<h3>'+inline(h[1])+'</h3>':'<p>'+inline(x)+'</p>')
+    const h=x.match(/^#{1,6}\s+(.*)$/)
+    if(h){out.push('<h3 class="section-subtitle">'+inline(h[1])+'</h3>');continue}
+    const plainSub=x.match(/^\*\*([^*]{2,38})\*\*$/)
+    if(plainSub){out.push('<h3 class="section-subtitle">'+inline(plainSub[1])+'</h3>');continue}
+    // Older reports often wrote short labels as inline prose rather than headings.
+    const labeled=x.match(/^\*\*([^*]{2,27})\*\*[：:]\s*(.{12,})$/) ||
+      x.match(/^([\p{Script=Han}0-9、／與及 ]{2,13})[：:]\s*(.{14,})$/u)
+    if(labeled){out.push('<div class="research-block"><h3 class="section-subtitle">'+inline(labeled[1])+'</h3><p>'+inline(labeled[2])+'</p></div>');continue}
+    out.push('<p>'+inline(x)+'</p>')
   }
   return out.join('')
 }
@@ -27,7 +35,7 @@ function sectionsOf(markdown, title, summary) {
   let current=null
   for(const line of String(markdown||'').split(/\r?\n/)){
     const h=line.match(/^#{1,2}\s+(.+?)\s*$/)
-    if(h){if(h[1]===title||(/^# [^#]/.test(line)&&!sections.length))continue
+    if(h){if(h[1].trim()===String(title).trim()||/^# [^#]/.test(line))continue
       current={title:h[1],lines:[]};sections.push(current);continue}
     if(!current&&line.trim()&&!/^---$/.test(line.trim())&&line.trim().replace(/^>\s*/,'')!==summary){
       current={title:'報告正文',lines:[]};sections.push(current)}
@@ -51,6 +59,22 @@ export function evidenceHtml(label, src, hotspots, index, previewSrc=src, heat=n
 const css=`
 :root{color-scheme:light;--ink:#172c3b;--muted:#415568;--line:#d7e2ec;--paper:#fff;--ice:#f2f6fa;--accent:#235776}
 *{box-sizing:border-box}html{scroll-padding:18px}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.72 system-ui,"Noto Sans TC",sans-serif;overflow-wrap:anywhere}header,main,footer{max-width:1260px;margin:auto;padding:0 clamp(17px,4vw,54px)}header{padding-top:40px;padding-bottom:24px}header .eyebrow{letter-spacing:.12em;font-weight:750;color:var(--accent);margin:0 0 10px}h1{font-size:clamp(32px,5vw,55px);line-height:1.17;margin:0 0 14px;letter-spacing:-.033em}h2{font-size:clamp(23px,3vw,32px);line-height:1.28;margin:0 0 16px}h3{font-size:20px;margin:10px 0}h4{font-size:16px;margin:0 0 8px}p,ul,ol{margin:0 0 13px}small,.note,figcaption,.scale span,.eyebrow{font-size:14px}.note,small,figcaption{color:var(--muted)}.disclaimer{border-left:4px solid #45738d;background:var(--ice);padding:13px 16px;margin-top:18px;color:var(--ink)}section{margin:0 0 30px;padding:24px 0 6px;border-top:1px solid var(--line)}.lead{font-size:19px;color:var(--muted)}.metrics{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.metrics div{min-width:125px;background:var(--ice);padding:8px 13px;border-radius:8px}.metrics dt{font-size:14px;color:var(--muted)}.metrics dd{font-weight:710;font-size:17px;margin:0}nav ol{display:flex;flex-wrap:wrap;gap:8px 25px;padding-left:0;list-style:none}a{color:#1b5675;text-underline-offset:3px}a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:3px}:target{outline:2px solid #769eb4;outline-offset:6px}.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}.figure-card{border:1px solid var(--line);border-radius:14px;padding:clamp(10px,2.5vw,24px);margin:0 0 21px}figure{margin:0}img{width:100%;height:auto;display:block;border:1px solid var(--line)}.map{position:relative}.overlay{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}figcaption{padding-top:5px}.scale{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;margin:7px 0 12px}.scale>div{grid-column:1/-1;height:10px;border-radius:10px;background:linear-gradient(90deg,#234bbe,#1086ff,#0edce2,#5eeb63,#ffe82f,#ff7e1f,#f41f30)}.scale span:last-child{text-align:right}.analysis{margin-top:16px}.analysis ul{padding-left:20px}.analysis li{margin-bottom:9px}.analysis li p{margin:2px 0}blockquote{background:var(--ice);border-left:4px solid #89a7ba;margin:12px 0 16px;padding:11px 16px}.table-wrap{overflow:auto;margin:12px 0 17px}table{border-collapse:collapse;width:100%;font-size:15px;text-align:left}th,td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{background:var(--ice)}footer{margin-bottom:26px;color:var(--muted);font-size:14px}
+
+header { padding-top:clamp(28px,6vw,70px); padding-bottom:32px; }
+h1 { max-width:23ch; color:#112b3c; font-size:clamp(34px,5.6vw,58px); font-weight:810; line-height:1.16; letter-spacing:-.025em; }
+h2 { color:#153348; font-size:clamp(25px,3.5vw,32px); font-weight:780; margin-bottom:19px; }
+h3,.section-subtitle { font-size:20px; font-weight:730; line-height:1.42; color:#1a3e52; }
+h4 { font-size:17px; font-weight:700; color:#29495b; }
+main>section>p, main>section>blockquote, main>section>ul, main>section>ol, .research-block { max-width:82ch; }
+.section-subtitle { margin:19px 0 5px; }
+.research-block { margin:14px 0 20px; }
+.research-block p { margin-bottom:4px; }
+.section-decision { background:#eff5f8; border:1px solid #cbdce7; border-left:5px solid #23607e; border-radius:8px; padding:20px clamp(15px,3vw,28px); }
+.section-decision h2 { margin-bottom:13px; }.section-decision li { margin-bottom:8px; }
+.lead { font-size:19px; line-height:1.65; max-width:63ch; }
+blockquote { color:#405a6a; border-left-width:3px; font-size:15px; }
+main>section { padding-top:31px; margin-bottom:38px; }
+main>section.section-decision { padding-top:20px; }
 @media(max-width:700px){.pair{grid-template-columns:1fr;gap:12px}header{padding-top:23px}.metrics{gap:5px}.metrics div{min-width:100px;flex:1}}@media print{body{font-size:16px}nav{display:none}section{margin-bottom:16px}h2,h3{break-after:avoid}figure,.metrics{break-inside:avoid}.overlay,.scale>div{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 `
 export function buildLayoutReportDocument({title='MiroFish 結案報告',summary='',markdown,figures=[],run={},imageProject=false,sample=false,assetWarning='', completedAt='',reportId=''}) {
@@ -68,7 +92,7 @@ export function buildLayoutReportDocument({title='MiroFish 結案報告',summary
   if(Number.isInteger(run.total_actions_count)&&run.total_actions_count>=0)metrics.push(['已記錄模擬動作',run.total_actions_count])
   if(figures.length)metrics.push(['可核對的原圖',figures.length+' 張'])
   if(completedAt)metrics.push(['報告完成日期',String(completedAt).slice(0,10)])
-  return '<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><title>'+e(title)+'</title><style>'+css+'</style></head><body><header><p class="eyebrow">MIROFISH｜大眾視角 · 結案報告'+(sample?' · 合成驗收樣張':'')+'</p><h1>'+e(title)+'</h1>'+(summary?'<p class="lead">'+e(summary)+'</p>':'')+'<p class="disclaimer">AI 模擬與視覺推估，不是真人研究。建議先讀結論，再核對圖像、角色觀點及改版驗證。</p>'+(metrics.length?'<dl class="metrics">'+metrics.map(([k,v])=>'<div><dt>'+e(k)+'</dt><dd>'+e(v)+'</dd></div>').join('')+'</dl>':'')+'<nav aria-label="報告目錄"><ol>'+chapters.map(c=>'<li><a href="#'+c.id+'">'+e(c.title)+'</a></li>').join('')+'</ol></nav></header><main>'+chapters.map((c,i)=>'<section id="'+c.id+'"><h2>'+String(i+1).padStart(2,'0')+'　'+e(c.title)+'</h2>'+c.html+'</section>').join('')+'</main><footer>MIROFISH · 台灣繁體中文結案報告'+(reportId?' · '+e(reportId):'')+'</footer></body></html>'
+  return '<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><title>'+e(title)+'</title><style>'+css+'</style></head><body><header><p class="eyebrow">MIROFISH｜大眾視角 · 結案報告'+(sample?' · 合成驗收樣張':'')+'</p><h1>'+e(title)+'</h1>'+(summary?'<p class="lead">'+e(summary)+'</p>':'')+'<p class="disclaimer">AI 模擬與視覺推估，不是真人研究。建議先讀結論，再核對圖像、角色觀點及改版驗證。</p>'+(metrics.length?'<dl class="metrics">'+metrics.map(([k,v])=>'<div><dt>'+e(k)+'</dt><dd>'+e(v)+'</dd></div>').join('')+'</dl>':'')+'<nav aria-label="報告目錄"><ol>'+chapters.map(c=>'<li><a href="#'+c.id+'">'+e(c.title)+'</a></li>').join('')+'</ol></nav></header><main>'+chapters.map((c,i)=>'<section id="'+c.id+'"'+(c.title==='決策摘要'?' class="section-decision"':'')+'><h2>'+String(i+1).padStart(2,'0')+'　'+e(c.title)+'</h2>'+c.html+'</section>').join('')+'</main><footer>MIROFISH · 台灣繁體中文結案報告'+(reportId?' · '+e(reportId):'')+'</footer></body></html>'
 }
 export async function prepareLayoutReport({images=[],...options}) {
   const figures=[]
@@ -83,18 +107,22 @@ export async function prepareLayoutReport({images=[],...options}) {
   }
   return buildLayoutReportDocument({...options,figures,assetWarning:failed?'有 '+failed+' 張圖片無法讀取，未補造圖像；其餘圖文仍可查閱。':''})
 }
-export function layoutReportFilename(title, date='') {
+export function layoutReportFilename(title, date='', format='html') {
   const cleaned=String(title || '').normalize('NFC')
     .replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g,' ')
     .replace(/\s+/g,' ').replace(/^[ .]+|[ .]+$/g,'')
   const safe=Array.from(cleaned).slice(0,56).join('').replace(/[ .]+$/,'') || '未命名調研'
   const day = /^\d{4}-\d{2}-\d{2}/.exec(String(date))?.[0]
-  return safe + '_MiroFish 結案報告' + (day ? '_'+day : '') + '.html'
+  const extension = ['html','md','pdf'].includes(format) ? format : 'html'
+  return safe + '_MiroFish 結案報告' + (day ? '_'+day : '') + '.' + extension
+}
+export function downloadReportBlob(blob,title,date,format) {
+  const url=URL.createObjectURL(blob)
+  const a=document.createElement('a');a.href=url;a.download=layoutReportFilename(title,date,format)
+  a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 export function downloadPreparedReport(html,title,date) {
-  const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}))
-  const a=document.createElement('a');a.href=url;a.download=layoutReportFilename(title,date)
-  a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)
+  downloadReportBlob(new Blob([html],{type:'text/html;charset=utf-8'}),title,date,'html')
 }
 export async function downloadLayoutReport(options) {
   downloadPreparedReport(await prepareLayoutReport(options),options.title,options.completedAt)
