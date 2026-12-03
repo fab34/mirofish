@@ -48,6 +48,8 @@ class Config:
     LLM_PROVIDER = os.environ.get('LLM_PROVIDER', '')  # 'openai', 'anthropic', 'codex-cli'
 
     IMAGE_REVIEW_ENABLED = _get_bool_env("MIROFISH_IMAGE_REVIEW_ENABLED", False)
+    IMAGE_REVIEW_IAP_AUDIENCE = os.environ.get("MIROFISH_IMAGE_REVIEW_IAP_AUDIENCE", "")
+    IMAGE_REVIEW_IAP_EMAIL = os.environ.get("MIROFISH_IMAGE_REVIEW_IAP_EMAIL", "")
     IMAGE_REVIEW_MODEL = os.environ.get("MIROFISH_IMAGE_REVIEW_MODEL", "gpt-4o-mini")
     MIROFISH_API_KEY = os.environ.get("MIROFISH_API_KEY", "")
 

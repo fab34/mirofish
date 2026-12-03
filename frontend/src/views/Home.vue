@@ -165,6 +165,8 @@
             <p v-if="uploadWarning" class="error-message" role="status">{{ uploadWarning }}</p>
             <LayoutReview ref="layoutReview" @state="imageReview = $event" />
 
+            <p v-if="imageReview.pending" role="status" style="font-size:14px">圖片已加入。請先產生或自行撰寫摘要，再按「確認摘要，加入模擬」。</p>
+
             <!-- Divider -->
             <div class="console-divider">
               <span>Input Parameters</span>

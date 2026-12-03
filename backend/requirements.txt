@@ -37,3 +37,6 @@ python-dotenv>=1.0.0
 waitress>=3.0.0
 # Data validation
 pydantic>=2.0.0
+
+# Verify signed IAP assertions for explicitly enabled private Cloud Run installs
+PyJWT[crypto]>=2.10.1,<3
