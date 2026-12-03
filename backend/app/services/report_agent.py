@@ -1030,6 +1030,99 @@ class ReportAgent:
             self.research_interviews.append(dict(id=f"I{len(self.research_interviews)+1:02d}",
                 kind="模擬訪談", role=role, text=text))
 
+    def _editorial_research_report(self, outline):
+        """Write the published synthesis from bounded, verifiable source records."""
+        records = self.research_actions + self.research_interviews
+        ids = {row["id"] for row in records}
+        names = ("decisions", "findings", "audience", "actions", "validation")
+
+        def clean(value, maximum=260):
+            text = self._source_text(value, maximum)
+            if not text or re.search(r"普遍|大多數|多數人|代表性|證實|必然|保證|(?:\d+\s*[%％])", text):
+                raise ValueError("Unsupported population or precision wording")
+            return text.replace("<", "＜").replace(">", "＞")
+
+        def checked(obj):
+            if not isinstance(obj, dict):
+                raise ValueError("Invalid research synthesis")
+            sections = {}
+            for name in names:
+                rows = obj.get(name)
+                if not isinstance(rows, list) or not 1 <= len(rows) <= 4:
+                    raise ValueError("Missing or invalid research section")
+                valid = []
+                for row in rows:
+                    if not isinstance(row, dict):
+                        raise ValueError("Invalid research finding")
+                    refs = row.get("refs")
+                    if (not isinstance(refs, list) or not refs or
+                            any(not isinstance(ref, str) or ref not in ids for ref in refs)):
+                        raise ValueError("Missing or invented evidence identifier")
+                    valid.append((clean(row.get("label"), 62), clean(row.get("text")), list(dict.fromkeys(refs))))
+                sections[name] = valid
+            if len(records) > 1 and len({x for _, _, refs in sections["decisions"] for x in refs}) < 2:
+                raise ValueError("Decision brief did not compare the available records")
+            return sections
+
+        structured = None
+        if records:
+            system = (
+                "你是台灣使用者研究編輯。只從 SOURCE_RECORDS 的可查證摘錄寫繁體中文調研報告。"
+                "這些是 AI 模擬角色，不是真人、也不是對母體的抽樣。"
+                "不要寫普遍、多數、百分比、已證實效果或活動參與度下降等未觀察結果。"
+                "只有一人說過的事就寫一位；角色對同一任務的不同結果要對照列出，不能取平均、不能補造分歧。"
+                "不要引用圖譜敘事當成角色發言，不新增人物、訪談、發言或原稿文字。"
+                "改版寫假設與先後，真人驗證寫可實際操作的任務與判讀，不承諾結果。"
+                "一個發現一句話，不重述其他章節；不重複引用原話，原文會自動附於報告。"
+                "希望先讓讀者做決策，再指出支持和限制。語言用台灣用語：回饋、連結、資料。"
+                "下列為固定 JSON 結構，每類 1–4 筆，每筆 label（短標）與 text（一到兩句）和 refs（現有 E 或 I 證據編號）。"
+                "decisions 先做什麼及不急著做什麼；findings 證據與它的限制；audience 找共通處和具體相反例；"
+                "actions 排改版優先、指出部位及具體改法；validation 提出真人任務及驗收方式。"
+                "假如有多筆資料，decisions 合計須至少引用兩個不同編號。"
+                '輸出 JSON 物件：{"decisions":[{"label":"","text":"","refs":[]}],'
+                '"findings":[],"audience":[],"actions":[],"validation":[]}。'
+            )
+            payload = json.dumps({"待回答的情境": self._source_text(self.simulation_requirement, 1600),
+                                  "SOURCE_RECORDS": records}, ensure_ascii=False)
+            for attempt in range(2):
+                try:
+                    structured = checked(self.llm.chat_json(
+                        messages=[{"role":"system","content":system},
+                                  {"role":"user","content":payload + ("\n重試：每筆列出有效 refs，刪除母體及量化推論。" if attempt else "")}],
+                        temperature=0.15))
+                    break
+                except Exception as exc:
+                    logger.warning("Research synthesis validation failed: %s", type(exc).__name__)
+        if structured is None:
+            if records:
+                # Never fall back to the unverified narrative.
+                available = "、".join(f"[{r['id']}]" for r in records[:4])
+                parts = [
+                    "有可核對的模擬摘錄，但尚未取得能逐項追溯的研究結論。先核對 " + available + "，不要依這輪直接定案。",
+                    "目前能確認的是下列角色紀錄。原話完整列於證據索引，不把重複發言當成多人支持。",
+                    "角色的個別觀點已保留；跨角色共識或分歧尚未能可靠整理。",
+                    "先針對原稿與個別發言核對閱讀任務，再決定要優先修改的區塊。",
+                    "先做真人任務試讀並記錄理解、漏讀或誤讀；本輪不能拿來估算比例。",
+                ]
+            else:
+                parts = [
+                    "這一輪無法從保存資料確認角色的觀點，暫不據此定案。",
+                    "沒有可核對的角色發文、留言或訪談摘錄。",
+                    "不能判斷角色共識、分歧或不同人群的需求。",
+                    "先保留原稿，補上研究記錄後再排改版順序。",
+                    "先取得真實試讀或可追溯的模擬記錄；不足部分不可補寫。",
+                ]
+        else:
+            parts = [
+                "\n".join(("1. " if key in ("actions","validation") else "- ") + f"**{label}**：{content} "
+                           + " ".join(f"[{ref}]" for ref in refs)
+                           for label, content, refs in structured[key])
+                for key in names
+            ]
+            logger.info("STRUCTURED_RESEARCH_VERIFIED_WITH_SOURCE_IDS")
+        body = "\n\n".join(f"## {title}\n\n{body}" for title, body in zip(CLOSEOUT_SECTIONS, parts))
+        return f"# {outline.title}\n\n> {outline.summary}\n\n{body}"
+
     def _research_source_appendix(self):
         rows = self.research_actions + self.research_interviews
         if not rows:
@@ -1802,7 +1895,7 @@ class ReportAgent:
             )
 
             # Use ReportManager to assemble the complete report
-            report.markdown_content = ReportManager.assemble_full_report(report_id, outline)
+            report.markdown_content = self._editorial_research_report(outline)
             report.markdown_content += self._research_source_appendix()
             report.status = ReportStatus.COMPLETED
             report.completed_at = datetime.now().isoformat()
