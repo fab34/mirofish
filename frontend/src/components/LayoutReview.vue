@@ -1,15 +1,17 @@
 <template>
-  <section v-if="items.length || error" class="layout-review" aria-labelledby="layout-review-title">
+  <section v-if="items.length || error || adding" class="layout-review" aria-labelledby="layout-review-title">
     <h2 id="layout-review-title">排版試讀｜圖片與閱讀熱點</h2>
     <p>先看圖、修正摘要，再用模擬角色檢查閱讀順序與理解落差。</p>
+    <p v-if="adding" class="notice" role="status">正在這台裝置處理圖片，原檔不會被修改…</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <template v-if="items.length">
       <p v-if="items.length === 2" class="notice">如果是兩個版型，可對照兩張圖的標記，再決定採用哪些評論。</p>
       <div class="image-comparison" :class="{ paired: items.length === 2 }">
       <article v-for="(item, i) in items" :key="item.url" class="image-card">
         <header><strong>圖 {{ i + 1 }}</strong><span class="file-name">{{ item.file.name }}</span>
-          <button type="button" :disabled="busy" @click="remove(i)" :aria-label="'移除圖 ' + (i + 1)">移除</button>
+          <button type="button" :disabled="busy || adding" @click="remove(i)" :aria-label="'移除圖 ' + (i + 1)">移除</button>
         </header>
+        <p v-if="item.originalBytes" class="notice">已在瀏覽器壓縮：{{ mib(item.originalBytes) }} → {{ mib(item.file.size) }} MiB，原檔未修改。</p>
         <div class="preview" :class="{ locating: editing?.image === i }" @click="placeHotspot(i, $event)">
           <img :src="item.url" :alt="'上傳的圖 ' + (i + 1)">
           <button v-for="(h, j) in reports[i]?.hotspots || []" :key="j" type="button" class="point"
@@ -35,20 +37,20 @@
       <p v-if="reports.length" class="notice">熱點是 AI 根據排版做的推估，不是眼動測量、觀看順序或實測比例。</p>
       <div class="review-form" v-if="items.length">
         <label>目標讀者
-          <input v-model.trim="audience" :disabled="busy" maxlength="300" placeholder="例如：熟齡會員、首次接觸品牌的人">
+          <input v-model.trim="audience" :disabled="busy || adding" maxlength="300" placeholder="例如：熟齡會員、首次接觸品牌的人">
         </label>
         <label>閱讀情境
-          <select v-model="context" :disabled="busy">
+          <select v-model="context" :disabled="busy || adding">
             <option>紙本自行閱讀</option><option>專人現場帶看後翻閱</option>
             <option>手機快速瀏覽</option><option>展場遠距閱讀</option><option>其他（於模擬問題中補充）</option>
           </select>
         </label>
       </div>
       <div class="review-controls">
-        <button v-if="enabled" type="button" :disabled="busy || !audience.trim()" @click="analyze">
+        <button v-if="enabled" type="button" :disabled="busy || adding || !audience.trim()" @click="analyze">
           {{ busy ? '分析中…' : '同意將圖片傳送到 OpenAI 並分析' }}
         </button>
-        <button type="button" :disabled="busy" @click="draft = true">自行撰寫摘要</button>
+        <button type="button" :disabled="busy || adding" @click="draft = true">自行撰寫摘要</button>
       </div>
       <p v-if="enabled" class="notice">按分析才會傳送去除中繼資料的圖片，可能產生 API 費用。請只選你有權傳送的圖片。原圖不會加入模擬專案。</p>
       <p v-else class="notice">圖片 AI 分析尚未啟用。你仍可以手動填寫摘要，圖片不會離開瀏覽器。</p>
@@ -56,7 +58,7 @@
         <label>摘要（確認前可修改）
           <textarea v-model="summary" rows="7" maxlength="20000" placeholder="寫下圖面確實能看到的內容、排版判讀與想驗證的問題。"></textarea>
         </label>
-        <button type="button" :disabled="!summary.trim() || !audience.trim() || busy || !!editing" @click="approve">
+        <button type="button" :disabled="!summary.trim() || !audience.trim() || busy || adding || !!editing" @click="approve">
           {{ accepted ? '已採用，可開始模擬' : '確認摘要，加入模擬' }}
         </button>
         <p v-if="accepted" role="status">已加入確認後的文字，不會送出原圖或直接啟動模擬。</p>
@@ -68,6 +70,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import service from '../api/index'
+import { prepareLayoutImage } from '../utils/imageIntake.js'
 
 const emit = defineEmits(['state'])
 const items = ref([])
@@ -77,6 +80,9 @@ const audience = ref('')
 const context = ref('紙本自行閱讀')
 const draft = ref(false)
 const busy = ref(false)
+const adding = ref(false)
+let disposed = false
+const mib = bytes => (bytes / 1024 / 1024).toFixed(1)
 const enabled = ref(false)
 const accepted = ref(false)
 const error = ref('')
@@ -105,6 +111,7 @@ onMounted(async () => {
   } catch { enabled.value = false }
 })
 onUnmounted(() => {
+  disposed = true
   controller?.abort()
   for (const item of items.value) URL.revokeObjectURL(item.url)
 })
@@ -115,30 +122,33 @@ function reset() {
   draft.value = false
   invalidate()
 }
-function add(incoming) {
-  if (busy.value) {
-    error.value = '圖片正在分析，完成後再加入其他圖片。'
+async function add(incoming) {
+  if (busy.value || adding.value) {
+    error.value = '圖片處理中，完成後再加入其他圖片。'
     return
   }
   error.value = ''
-  let added = false
-  for (const file of Array.from(incoming || [])) {
-    if (!/\.(jpe?g|png)$/i.test(file.name) || (file.type && !['image/jpeg','image/png'].includes(file.type))) {
-      error.value = '這個檔案不是可辨識的 JPG 或 PNG。'
-      continue
+  adding.value = true
+  try {
+    for (const file of Array.from(incoming || [])) {
+      if (!/\.(jpe?g|png)$/i.test(file.name) || (file.type && !['image/jpeg','image/png'].includes(file.type))) {
+        error.value = '這個檔案不是可辨識的 JPG 或 PNG。'
+        continue
+      }
+      if (items.value.length >= 2) {
+        error.value = '一次最多可分析 2 張。'
+        break
+      }
+      try {
+        const result = await prepareLayoutImage(file)
+        if (disposed) return
+        items.value.push({ ...result, url: URL.createObjectURL(result.file) })
+        reset()
+      } catch (err) { error.value = err.message }
     }
-    if (!file.size || file.size > 8 * 1024 * 1024) {
-      error.value = '圖片不能是空檔，且每張不得超過 8 MiB。'
-      continue
-    }
-    if (items.value.length >= 2) {
-      error.value = '一次最多可分析 2 張。'
-      break
-    }
-    items.value.push({ file, url: URL.createObjectURL(file) })
-    added = true
+  } finally {
+    adding.value = false
   }
-  if (added) reset()
 }
 defineExpose({ add })
 function remove(index) {
@@ -148,7 +158,7 @@ function remove(index) {
   reset()
 }
 async function analyze() {
-  if (!enabled.value || !items.value.length || !audience.value.trim() || busy.value) return
+  if (!enabled.value || !items.value.length || !audience.value.trim() || busy.value || adding.value) return
   const data = new FormData()
   data.set('consent', 'true')
   data.set('audience', audience.value.trim())

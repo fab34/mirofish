@@ -149,7 +149,7 @@
                 <div class="upload-placeholder">
                   <div class="upload-icon">↑</div>
                   <div class="upload-title">拖曳文件或圖片到這裡</div>
-                  <div class="upload-hint">或點一下選擇檔案。圖片最多 2 張，每張 8 MiB。</div>
+                  <div class="upload-hint">或點一下選擇檔案。圖片最多 2 張，超過 8 MiB 會先在瀏覽器壓縮。</div>
                 </div>
                 
                 <div v-if="files.length" class="file-list">
