@@ -7,6 +7,10 @@ import sys
 import time
 
 from app import create_app
+
+# Import blueprints in the same order as the production entry point.
+app = create_app()
+
 from app.config import Config
 from app.models.project import ProjectManager, ProjectStatus
 from app.services import report_checkpoint
@@ -43,7 +47,7 @@ if phase == 'produce':
     print("CHECKPOINT_PRODUCED", run, flush=True)
 else:
     assert not (work / "state.json").exists()
-    client = create_app().test_client()
+    client = app.test_client()
     status = client.get(f"/api/simulation/{run}/run-status")
     assert status.status_code == 200 and status.json["data"]["runner_status"] == "completed", status.get_data(as_text=True)
     assert not (work / "synthetic-source.png").exists()
