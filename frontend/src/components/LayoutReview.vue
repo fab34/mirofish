@@ -10,21 +10,34 @@
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <template v-if="items.length">
+      <p v-if="items.length === 2" class="notice">如果是兩個版型，可對照兩張圖的標記，再決定採用哪些評論。</p>
+      <div class="image-comparison" :class="{ paired: items.length === 2 }">
       <article v-for="(item, i) in items" :key="item.url" class="image-card">
         <header><strong>圖 {{ i + 1 }}</strong><span class="file-name">{{ item.file.name }}</span>
           <button type="button" :disabled="busy" @click="remove(i)" :aria-label="'移除圖 ' + (i + 1)">移除</button>
         </header>
-        <div class="preview">
+        <div class="preview" :class="{ locating: editing?.image === i }" @click="placeHotspot(i, $event)">
           <img :src="item.url" :alt="'上傳的圖 ' + (i + 1)">
-          <span v-for="(h, j) in reports[i]?.hotspots || []" :key="j" class="point"
-                :class="h.kind" aria-hidden="true" :style="{left: h.x + '%', top: h.y + '%'}">{{ j + 1 }}</span>
+          <button v-for="(h, j) in reports[i]?.hotspots || []" :key="j" type="button" class="point"
+                :class="h.kind" :aria-label="'校正熱點 ' + (j + 1) + '：' + h.label"
+                :style="{left: h.x + '%', top: h.y + '%'}" @click.stop="beginLocate(i,j)">{{ j + 1 }}</button>
         </div>
         <ol v-if="reports[i]?.hotspots?.length" class="point-list">
           <li v-for="(h, j) in reports[i].hotspots" :key="j">
             <strong>{{ h.kind === 'attention' ? '可能先看到' : '易漏看／誤讀' }}｜{{ h.label }}</strong>：{{ h.reason }} <small>（圖 {{ i + 1 }}・{{ j + 1 }}）</small>
           </li>
         </ol>
+        <div v-if="editing?.image === i" class="review-form">
+          <p role="status">正在校正熱點 {{ editing.point + 1 }}。可以點圖定位，或輸入從左上角起算的百分比。</p>
+          <label>橫向位置（%）<input v-model.number="editing.x" type="number" min="0" max="100" step="0.1"></label>
+          <label>縱向位置（%）<input v-model.number="editing.y" type="number" min="0" max="100" step="0.1"></label>
+          <div class="review-controls">
+            <button type="button" @click="saveLocation">確認位置</button>
+            <button type="button" @click="editing = null">取消</button>
+          </div>
+        </div>
       </article>
+      </div>
       <p v-if="reports.length" class="notice">熱點是 AI 根據排版做的推估，不是眼動測量、觀看順序或實測比例。</p>
       <div class="review-form" v-if="items.length">
         <label>目標讀者
@@ -49,7 +62,7 @@
         <label>摘要（確認前可修改）
           <textarea v-model="summary" rows="7" maxlength="20000" placeholder="寫下圖面確實能看到的內容、排版判讀與想驗證的問題。"></textarea>
         </label>
-        <button type="button" :disabled="!summary.trim() || !audience.trim() || busy" @click="approve">
+        <button type="button" :disabled="!summary.trim() || !audience.trim() || busy || !!editing" @click="approve">
           {{ accepted ? '已採用，可開始模擬' : '確認摘要，加入模擬' }}
         </button>
         <p v-if="accepted" role="status">已加入確認後的文字，不會送出原圖或直接啟動模擬。</p>
@@ -74,6 +87,7 @@ const busy = ref(false)
 const enabled = ref(false)
 const accepted = ref(false)
 const error = ref('')
+const editing = ref(null)
 let controller
 
 function invalidate() {
@@ -84,6 +98,7 @@ watch(summary, invalidate, { flush: 'sync' })
 watch([audience, context], () => {
   if (reports.value.length) {
     reports.value = []
+    editing.value = null
     summary.value = ''
     draft.value = false
     error.value = '受眾或情境已變更，請重新分析，或自行撰寫摘要。'
@@ -101,6 +116,7 @@ onUnmounted(() => {
   for (const item of items.value) URL.revokeObjectURL(item.url)
 })
 function reset() {
+  editing.value = null
   summary.value = ''
   reports.value = []
   draft.value = false
@@ -144,6 +160,7 @@ async function analyze() {
   controller = new AbortController()
   busy.value = true
   error.value = ''
+  editing.value = null
   try {
     const reply = await service.post('/api/image-review/analyze', data, {
       headers: { 'Content-Type': 'multipart/form-data', 'X-MiroFish-Intent': 'analyze-layout' },
@@ -151,9 +168,7 @@ async function analyze() {
     })
     reports.value = reply.data.images
     summary.value = reports.value.map(r =>
-      `## 圖 ${r.index}\n\n### 圖面觀察\n${r.observations}\n\n### 排版判讀（AI 推估）\n${r.layout}\n\n### 可驗證的調整建議\n${r.fixes}\n\n### 原圖定位（AI 推估，非實測）\n${r.hotspots.map((h,j) =>
-        `- [圖${r.index}・${j + 1}] 由左上起 x=${h.x}%、y=${h.y}%；${h.kind === 'attention' ? '可能先看到' : '易漏看／誤讀'}：${h.label}。依據：${h.reason}`
-      ).join('\n') || '此圖沒有可確認的定位。'}`
+      `## 圖 ${r.index}\n\n### 圖面觀察\n${r.observations}\n\n### 排版判讀（AI 推估）\n${r.layout}\n\n### 可驗證的調整建議\n${r.fixes}`
     ).join('\n\n')
     draft.value = true
   } catch (e) {
@@ -163,9 +178,44 @@ async function analyze() {
     }
   } finally { busy.value = false }
 }
+function beginLocate(image, point) {
+  if (busy.value) return
+  const h = reports.value[image].hotspots[point]
+  editing.value = { image, point, x: h.x, y: h.y }
+}
+function placeHotspot(image, event) {
+  if (editing.value?.image !== image) return
+  const target = event.currentTarget.querySelector('img')
+  const bounds = target?.getBoundingClientRect()
+  if (!bounds?.width || !bounds.height) return
+  const percent = (value, start, size) => Math.max(0, Math.min(100, Math.round((value-start)*1000/size)/10))
+  editing.value.x = percent(event.clientX, bounds.left, bounds.width)
+  editing.value.y = percent(event.clientY, bounds.top, bounds.height)
+}
+function saveLocation() {
+  const position = editing.value
+  if (!position || ![position.x, position.y].every(v => typeof v === 'number' && v >= 0 && v <= 100)) {
+    error.value = '橫向及縱向位置都須介於 0 到 100。'
+    return
+  }
+  const h = reports.value[position.image]?.hotspots[position.point]
+  if (!h) return
+  Object.assign(h,{x:position.x,y:position.y,corrected:true})
+  editing.value = null
+  error.value = ''
+  invalidate()
+}
+function visualEvidence() {
+  return reports.value.flatMap((r) => r.hotspots.map((h,j) =>
+    `- [圖${r.index}・${j+1}] 由左上起 x=${h.x}%、y=${h.y}%；${h.corrected ? '位置經操作者校正' : '位置為 AI 推估，未經核實'}；${h.kind === 'attention' ? '可能先看到' : '易漏看／誤讀'}：${h.label}。模型給出的依據：${h.reason}`
+  )).join('\n')
+}
 function approve() {
   if (!summary.value.trim() || !audience.value.trim()) return
+  const evidence = visualEvidence()
   const text = '# 排版素材摘要（已由操作者確認）\n\n' + summary.value.trim()
+    + (evidence ? '\n\n## 原圖定位（非眼動實測）\n' + evidence : '')
+
   const file = new File([text], '排版素材摘要.md', { type: 'text/markdown' })
   accepted.value = true
   emit('state', { pending: false, file, audience: audience.value.trim(), context: context.value })
@@ -185,7 +235,10 @@ header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .file-name { flex: 1; overflow-wrap: anywhere; }
 .preview { position: relative; width: fit-content; max-width: 100%; margin: auto; }
 .preview img { display: block; max-width: 100%; height: auto; border-radius: 4px; image-orientation: from-image; }
-.point { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 25px; height: 25px; font-weight: 700; border-radius: 50%; border: 2px solid white; color: white; box-shadow: 0 0 0 5px #174b8885; background: #174b88; pointer-events: none; }
+.image-comparison { display: grid; gap: 8px; }
+@media (min-width: 670px) { .image-comparison.paired { grid-template-columns: repeat(2, minmax(0,1fr)); align-items: start; } }
+.preview.locating { cursor: crosshair; }
+.point { padding: 0; position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 25px; height: 25px; font-weight: 700; border-radius: 50%; border: 2px solid white; color: white; box-shadow: 0 0 0 5px #174b8885; background: #174b88; cursor: pointer; }
 .point.friction { background: #982f14; box-shadow: 0 0 0 5px #982f1485; }
 .point-list { margin: 10px 0 2px; padding-left: 27px; }
 small { font-size: 14px; }
