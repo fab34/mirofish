@@ -1,13 +1,7 @@
 <template>
-  <section class="layout-review" aria-labelledby="layout-review-title">
+  <section v-if="items.length || error" class="layout-review" aria-labelledby="layout-review-title">
     <h2 id="layout-review-title">排版試讀｜圖片與閱讀熱點</h2>
     <p>先看圖、修正摘要，再用模擬角色檢查閱讀順序與理解落差。</p>
-    <div class="image-drop" @dragover.prevent @drop.prevent="add($event.dataTransfer.files)">
-      <button type="button" :disabled="busy || items.length >= 2" @click="picker.click()">選擇 JPG／PNG</button>
-      <span>也可拖曳到這裡，最多 2 張，每張 8 MiB。</span>
-      <input ref="picker" type="file" multiple accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden
-             @change="add($event.target.files); $event.target.value = ''">
-    </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <template v-if="items.length">
       <p v-if="items.length === 2" class="notice">如果是兩個版型，可對照兩張圖的標記，再決定採用哪些評論。</p>
@@ -76,7 +70,6 @@ import { onMounted, onUnmounted, ref, watch } from 'vue'
 import service from '../api/index'
 
 const emit = defineEmits(['state'])
-const picker = ref(null)
 const items = ref([])
 const summary = ref('')
 const reports = ref([])
@@ -123,12 +116,15 @@ function reset() {
   invalidate()
 }
 function add(incoming) {
-  if (busy.value) return
+  if (busy.value) {
+    error.value = '圖片正在分析，完成後再加入其他圖片。'
+    return
+  }
   error.value = ''
   let added = false
   for (const file of Array.from(incoming || [])) {
     if (!/\.(jpe?g|png)$/i.test(file.name) || (file.type && !['image/jpeg','image/png'].includes(file.type))) {
-      error.value = '圖片區只接受 JPG 或 PNG。PDF／MD／TXT 請放文件區。'
+      error.value = '這個檔案不是可辨識的 JPG 或 PNG。'
       continue
     }
     if (!file.size || file.size > 8 * 1024 * 1024) {
@@ -144,6 +140,7 @@ function add(incoming) {
   }
   if (added) reset()
 }
+defineExpose({ add })
 function remove(index) {
   const [item] = items.value.splice(index, 1)
   URL.revokeObjectURL(item.url)
@@ -226,7 +223,6 @@ function approve() {
 .layout-review { margin-top: 20px; padding: 16px; border: 1px solid #d8dce1; border-radius: 10px; color: #182431; background: #fff; font: 14px/1.55 system-ui, "PingFang TC", sans-serif; }
 h2 { font-size: 18px; margin: 0 0 4px; }
 p { margin: 6px 0; }
-.image-drop { margin: 10px 0; padding: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px dashed #8294a2; border-radius: 6px; }
 button, input, select, textarea { min-width: 0; font: inherit; }
 button { padding: 6px 10px; border: 1px solid #74899c; border-radius: 5px; background: #f1f6fb; color: #102b3c; cursor: pointer; }
 button:disabled { opacity: .65; cursor: not-allowed; }

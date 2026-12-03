@@ -124,8 +124,8 @@
             <!-- Upload Area -->
             <div class="console-section">
               <div class="console-header">
-                <span class="console-label">01 / Reality Seeds</span>
-                <span class="console-meta">Supported formats: PDF, MD, TXT</span>
+                <span class="console-label">01 / 加入素材</span>
+                <span class="console-meta">PDF、MD、TXT、JPG、PNG</span>
               </div>
               
               <div 
@@ -140,19 +140,19 @@
                   ref="fileInput"
                   type="file"
                   multiple
-                  accept=".pdf,.md,.txt"
+                  accept=".pdf,.md,.txt,.jpg,.jpeg,.png"
                   @change="handleFileSelect"
                   style="display: none"
                   :disabled="loading"
                 />
                 
-                <div v-if="files.length === 0" class="upload-placeholder">
+                <div class="upload-placeholder">
                   <div class="upload-icon">↑</div>
-                  <div class="upload-title">Drag & drop files to upload</div>
-                  <div class="upload-hint">or click to browse file system</div>
+                  <div class="upload-title">拖曳文件或圖片到這裡</div>
+                  <div class="upload-hint">或點一下選擇檔案。圖片最多 2 張，每張 8 MiB。</div>
                 </div>
                 
-                <div v-else class="file-list">
+                <div v-if="files.length" class="file-list">
                   <div v-for="(file, index) in files" :key="index" class="file-item">
                     <span class="file-icon">📄</span>
                     <span class="file-name">{{ file.name }}</span>
@@ -162,7 +162,8 @@
               </div>
             </div>
 
-            <LayoutReview @state="imageReview = $event" />
+            <p v-if="uploadWarning" class="error-message" role="status">{{ uploadWarning }}</p>
+            <LayoutReview ref="layoutReview" @state="imageReview = $event" />
 
             <!-- Divider -->
             <div class="console-divider">
@@ -232,6 +233,8 @@ const isDragOver = ref(false)
 
 // File input ref
 const fileInput = ref(null)
+const layoutReview = ref(null)
+const uploadWarning = ref('')
 
 // Computed: whether form can be submitted
 const canSubmit = computed(() => {
@@ -251,6 +254,7 @@ const triggerFileInput = () => {
 const handleFileSelect = (event) => {
   const selectedFiles = Array.from(event.target.files)
   addFiles(selectedFiles)
+  event.target.value = ''
 }
 
 // Handle drag events
@@ -274,11 +278,19 @@ const handleDrop = (e) => {
 
 // Add files
 const addFiles = (newFiles) => {
-  const validFiles = newFiles.filter(file => {
-    const ext = file.name.split('.').pop().toLowerCase()
-    return ['pdf', 'md', 'txt'].includes(ext)
-  })
-  files.value.push(...validFiles)
+  const documents = []
+  const pictures = []
+  const unsupported = []
+  for (const file of newFiles) {
+    if (/\.(pdf|md|txt)$/i.test(file.name)) documents.push(file)
+    else if (/\.(jpe?g|png)$/i.test(file.name)) pictures.push(file)
+    else unsupported.push(file)
+  }
+  files.value.push(...documents)
+  if (pictures.length) layoutReview.value?.add(pictures)
+  uploadWarning.value = unsupported.length
+    ? `有 ${unsupported.length} 個檔案格式不支援。請使用 PDF、MD、TXT、JPG 或 PNG。`
+    : ''
 }
 
 // Remove file
