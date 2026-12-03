@@ -8,13 +8,15 @@
           <!-- Report Header -->
           <div class="report-header-block">
             <div class="report-meta">
-              <span class="report-tag">Prediction Report</span>
+              <span class="report-tag">模擬結案報告</span>
               <span class="report-id">ID: {{ reportId || 'REF-2024-X92' }}</span>
             </div>
             <h1 class="main-title">{{ reportOutline.title }}</h1>
             <p class="sub-title">{{ reportOutline.summary }}</p>
             <div class="header-divider"></div>
           </div>
+
+          <slot name="evidence" />
 
           <!-- Sections List -->
           <div class="sections-list">
@@ -58,7 +60,7 @@
                       <path d="M12 2a10 10 0 0 1 10 10" stroke-width="4" stroke="#4B5563" stroke-linecap="round"></path>
                     </svg>
                   </div>
-                  <span class="loading-text">Generating {{ section.title }}...</span>
+                  <span class="loading-text">正在撰寫「{{ section.title }}」…</span>
                 </div>
               </div>
             </div>
@@ -72,7 +74,7 @@
             <div class="waiting-ring"></div>
             <div class="waiting-ring"></div>
           </div>
-          <span class="waiting-text">Waiting for Report Agent...</span>
+          <span class="waiting-text">等待報告助理…</span>
         </div>
       </div>
 
@@ -89,15 +91,15 @@
         <div class="workflow-overview" v-if="agentLogs.length > 0 || reportOutline">
           <div class="workflow-metrics">
             <div class="metric">
-              <span class="metric-label">Sections</span>
+              <span class="metric-label">章節</span>
               <span class="metric-value mono">{{ completedSections }}/{{ totalSections }}</span>
             </div>
             <div class="metric">
-              <span class="metric-label">Elapsed</span>
+              <span class="metric-label">已用時間</span>
               <span class="metric-value mono">{{ formatElapsedTime }}</span>
             </div>
             <div class="metric">
-              <span class="metric-label">Tools</span>
+              <span class="metric-label">工具</span>
               <span class="metric-value mono">{{ totalToolCalls }}</span>
             </div>
             <div class="metric metric-right">
@@ -129,7 +131,7 @@
 
           <!-- Next Step Button - shown after completion -->
           <button v-if="isComplete" class="next-step-btn" @click="goToInteraction">
-            <span>Enter Deep Interaction</span>
+            <span>開始後續提問</span>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="5" y1="12" x2="19" y2="12"></line>
               <polyline points="12 5 19 12 12 19"></polyline>
@@ -166,11 +168,11 @@
                   <!-- Report Start -->
                   <template v-if="log.action === 'report_start'">
                     <div class="info-row">
-                      <span class="info-key">Simulation</span>
+                      <span class="info-key">模擬</span>
                       <span class="info-val mono">{{ log.details?.simulation_id }}</span>
                     </div>
                     <div class="info-row" v-if="log.details?.simulation_requirement">
-                      <span class="info-key">Requirement</span>
+                      <span class="info-key">模擬問題</span>
                       <span class="info-val">{{ log.details.simulation_requirement }}</span>
                     </div>
                   </template>
@@ -182,7 +184,7 @@
                   <template v-if="log.action === 'planning_complete'">
                     <div class="status-message success">{{ log.details?.message }}</div>
                     <div class="outline-badge" v-if="log.details?.outline">
-                      {{ log.details.outline.sections?.length || 0 }} sections planned
+                      {{ log.details.outline.sections?.length || 0 }} 個預計章節
                     </div>
                   </template>
 
@@ -307,12 +309,12 @@
                   <!-- LLM Response -->
                   <template v-if="log.action === 'llm_response'">
                     <div class="llm-meta">
-                      <span class="meta-tag">Iteration {{ log.details?.iteration }}</span>
+                      <span class="meta-tag">第 {{ log.details?.iteration }}</span>
                       <span class="meta-tag" :class="{ active: log.details?.has_tool_calls }">
-                        Tools: {{ log.details?.has_tool_calls ? 'Yes' : 'No' }}
+                        有呼叫工具：{{ log.details?.has_tool_calls ? '是' : '否' }}
                       </span>
                       <span class="meta-tag" :class="{ active: log.details?.has_final_answer, 'final-answer': log.details?.has_final_answer }">
-                        Final: {{ log.details?.has_final_answer ? 'Yes' : 'No' }}
+                        有最終回覆：{{ log.details?.has_final_answer ? '是' : '否' }}
                       </span>
                     </div>
                     <!-- Show special hint when it's the final answer -->
@@ -320,7 +322,7 @@
                       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                         <polyline points="20 6 9 17 4 12"></polyline>
                       </svg>
-                      <span>Section "{{ log.section_title }}" content generated</span>
+                      <span>已產出「{{ log.section_title }}」</span>
                     </div>
                     <div v-if="expandedLogs.has(log.timestamp) && log.details?.response" class="llm-content">
                       <pre>{{ log.details.response }}</pre>
@@ -334,7 +336,7 @@
                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                         <polyline points="22 4 12 14.01 9 11.01"></polyline>
                       </svg>
-                      <span>Report Generation Complete</span>
+                      <span>報告已完成</span>
                     </div>
                   </template>
                 </div>
@@ -347,17 +349,17 @@
                   <div class="footer-actions">
                     <!-- Tool Call: Show/Hide Params -->
                     <button v-if="log.action === 'tool_call' && log.details?.parameters" class="action-btn" @click.stop="toggleLogExpand(log)">
-                      {{ expandedLogs.has(log.timestamp) ? 'Hide Params' : 'Show Params' }}
+                      {{ expandedLogs.has(log.timestamp) ? '隱藏參數' : '顯示參數' }}
                     </button>
                     
                     <!-- Tool Result: Raw/Structured View -->
                     <button v-if="log.action === 'tool_result'" class="action-btn" @click.stop="toggleRawResult(log.timestamp, $event)">
-                      {{ showRawResult[log.timestamp] ? 'Structured View' : 'Raw Output' }}
+                      {{ showRawResult[log.timestamp] ? '結構化檢視' : '原始結果' }}
                     </button>
                     
                     <!-- LLM Response: Show/Hide Response -->
                     <button v-if="log.action === 'llm_response' && log.details?.response" class="action-btn" @click.stop="toggleLogExpand(log)">
-                      {{ expandedLogs.has(log.timestamp) ? 'Hide Response' : 'Show Response' }}
+                      {{ expandedLogs.has(log.timestamp) ? '隱藏回覆' : '顯示回覆' }}
                     </button>
                   </div>
                 </div>
@@ -368,7 +370,7 @@
           <!-- Empty State -->
           <div v-if="agentLogs.length === 0 && !isComplete" class="workflow-empty">
             <div class="empty-pulse"></div>
-            <span>Waiting for agent activity...</span>
+            <span>等待報告助理處理…</span>
           </div>
         </div>
       </div>
@@ -377,8 +379,8 @@
     <!-- Bottom Console Logs -->
     <div class="console-logs">
       <div class="log-header">
-        <span class="log-title">CONSOLE OUTPUT</span>
-        <span class="log-id">{{ reportId || 'NO_REPORT' }}</span>
+        <span class="log-title">詳細處理紀錄</span>
+        <span class="log-id">{{ reportId || '尚無報告' }}</span>
       </div>
       <div class="log-content" ref="logContent">
         <div class="log-line" v-for="(log, idx) in consoleLogs" :key="idx">
@@ -510,7 +512,7 @@ const toolConfig = {
     icon: 'users' // Users icon - represents conversation
   },
   'quick_search': {
-    name: 'Quick Search',
+    name: '快速檢索',
     color: 'orange',
     icon: 'zap' // Lightning icon - represents speed
   },
@@ -1708,9 +1710,9 @@ const statusClass = computed(() => {
 })
 
 const statusText = computed(() => {
-  if (isComplete.value) return 'Completed'
-  if (agentLogs.value.length > 0) return 'Generating...'
-  return 'Waiting'
+  if (isComplete.value) return '已完成'
+  if (agentLogs.value.length > 0) return '產生中…'
+  return '等待中'
 })
 
 const totalSections = computed(() => {
@@ -1776,7 +1778,7 @@ const activeStep = computed(() => {
   if (doneSteps.length > 0) return doneSteps[doneSteps.length - 1]
 
   // Otherwise return the first step
-  return steps[0] || { noLabel: '--', title: 'Waiting to start', status: 'todo', meta: '' }
+  return steps[0] || { noLabel: '--', title: '等待開始', status: 'todo', meta: '' }
 })
 
 const workflowSteps = computed(() => {
@@ -1787,7 +1789,7 @@ const workflowSteps = computed(() => {
   steps.push({
     key: 'planning',
     noLabel: 'PL',
-    title: 'Planning / Outline',
+    title: '規劃報告大綱',
     status: planningStatus,
     meta: planningStatus === 'active' ? 'IN PROGRESS' : ''
   })
@@ -1814,7 +1816,7 @@ const workflowSteps = computed(() => {
   steps.push({
     key: 'complete',
     noLabel: 'OK',
-    title: 'Complete',
+    title: '完成',
     status: completeStatus,
     meta: completeStatus === 'active' ? 'FINALIZING' : ''
   })
@@ -1834,7 +1836,7 @@ const isSectionCompleted = (sectionIndex) => {
 const formatTime = (timestamp) => {
   if (!timestamp) return ''
   try {
-    return new Date(timestamp).toLocaleTimeString('en-US', { 
+    return new Date(timestamp).toLocaleTimeString('zh-TW', {
       hour12: false, 
       hour: '2-digit', 
       minute: '2-digit', 
@@ -2001,16 +2003,16 @@ const getConnectorClass = (log, idx, total) => {
 
 const getActionLabel = (action) => {
   const labels = {
-    'report_start': 'Report Started',
-    'planning_start': 'Planning',
-    'planning_complete': 'Plan Complete',
-    'section_start': 'Section Start',
-    'section_content': 'Content Ready',
-    'section_complete': 'Section Done',
-    'tool_call': 'Tool Call',
-    'tool_result': 'Tool Result',
-    'llm_response': 'LLM Response',
-    'report_complete': 'Complete'
+    'report_start': '開始產出報告',
+    'planning_start': '規劃大綱',
+    'planning_complete': '大綱已完成',
+    'section_start': '開始撰寫章節',
+    'section_content': '章節內容已就緒',
+    'section_complete': '章節已完成',
+    'tool_call': '呼叫工具',
+    'tool_result': '工具結果',
+    'llm_response': 'AI 回覆',
+    'report_complete': '完成'
   }
   return labels[action] || action
 }
@@ -2218,7 +2220,7 @@ watch(() => props.reportId, (newId) => {
   display: flex;
   flex-direction: column;
   background: #F8F9FA;
-  font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
   overflow: hidden;
 }
 
@@ -2237,7 +2239,7 @@ watch(() => props.reportId, (newId) => {
   padding: 14px 20px;
   background: #FFFFFF;
   border-bottom: 1px solid #E5E7EB;
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #374151;
   text-transform: uppercase;
@@ -2268,7 +2270,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .header-index {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   color: #9CA3AF;
   margin-right: 10px;
@@ -2276,7 +2278,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .header-title {
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #374151;
   overflow: hidden;
@@ -2288,7 +2290,7 @@ watch(() => props.reportId, (newId) => {
 
 .header-meta {
   margin-left: auto;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 600;
   color: #6B7280;
   flex-shrink: 0;
@@ -2380,7 +2382,7 @@ watch(() => props.reportId, (newId) => {
 .report-tag {
   background: #000000;
   color: #FFFFFF;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 700;
   padding: 4px 8px;
   letter-spacing: 0.05em;
@@ -2388,7 +2390,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .report-id {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -2496,7 +2498,7 @@ watch(() => props.reportId, (newId) => {
 
 /* Generated Content */
 .generated-content {
-  font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.8;
   color: #374151;
@@ -2545,7 +2547,7 @@ watch(() => props.reportId, (newId) => {
   padding: 12px;
   border-radius: 6px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
+  font-size:14px;
   overflow-x: auto;
   margin: 1em 0;
   border: 1px solid #E5E7EB;
@@ -2745,7 +2747,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .metric-label {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   color: #9CA3AF;
   text-transform: uppercase;
@@ -2753,12 +2755,12 @@ watch(() => props.reportId, (newId) => {
 }
 
 .metric-value {
-  font-size: 12px;
+  font-size:14px;
   color: #374151;
 }
 
 .metric-pill {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2861,7 +2863,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .wf-step-index {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 700;
   color: #9CA3AF;
   letter-spacing: 0.02em;
@@ -2870,7 +2872,7 @@ watch(() => props.reportId, (newId) => {
 
 .wf-step-title {
   font-family: 'Times New Roman', Times, serif;
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #111827;
   line-height: 1.35;
@@ -2882,7 +2884,7 @@ watch(() => props.reportId, (newId) => {
 
 .wf-step-meta {
   margin-left: auto;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 700;
   color: var(--wf-active-text);
   text-transform: uppercase;
@@ -3004,7 +3006,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .action-label {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   color: #374151;
   text-transform: uppercase;
@@ -3012,13 +3014,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 .action-time {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
   font-family: 'JetBrains Mono', monospace;
 }
 
 .timeline-body {
-  font-size: 13px;
+  font-size:14px;
   color: #4B5563;
 }
 
@@ -3042,7 +3044,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .elapsed-badge {
-  font-size: 11px;
+  font-size:14px;
   color: #6B7280;
   background: #F3F4F6;
   padding: 2px 8px;
@@ -3058,7 +3060,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .info-key {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
   min-width: 80px;
 }
@@ -3070,7 +3072,7 @@ watch(() => props.reportId, (newId) => {
 .status-message {
   padding: 8px 12px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size:14px;
   border: 1px solid transparent;
 }
 
@@ -3094,7 +3096,7 @@ watch(() => props.reportId, (newId) => {
   color: #6B7280;
   border: 1px solid #E5E7EB;
   border-radius: 12px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
 }
 
@@ -3128,7 +3130,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .tag-num {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 700;
   color: #6B7280;
 }
@@ -3138,7 +3140,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .tag-title {
-  font-size: 13px;
+  font-size:14px;
   font-weight: 500;
   color: #374151;
 }
@@ -3152,7 +3154,7 @@ watch(() => props.reportId, (newId) => {
   color: #374151;
   border: 1px solid var(--wf-border);
   border-radius: 6px;
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   transition: all 0.2s ease;
 }
@@ -3243,7 +3245,7 @@ watch(() => props.reportId, (newId) => {
 .tool-params pre {
   margin: 0;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size:14px;
   color: #4B5563;
   white-space: pre-wrap;
   word-break: break-all;
@@ -3259,7 +3261,7 @@ watch(() => props.reportId, (newId) => {
   border: 1px solid #E5E7EB;
   padding: 4px 10px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
   color: #6B7280;
   cursor: pointer;
@@ -3290,13 +3292,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 .result-tool {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   color: #374151;
 }
 
 .result-size {
-  font-size: 10px;
+  font-size:14px;
   color: #6B7280;
   font-family: 'JetBrains Mono', monospace;
 }
@@ -3310,7 +3312,7 @@ watch(() => props.reportId, (newId) => {
 .result-raw pre {
   margin: 0;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size:14px;
   white-space: pre-wrap;
   word-break: break-word;
   color: #374151;
@@ -3323,7 +3325,7 @@ watch(() => props.reportId, (newId) => {
 .raw-preview {
   margin: 0;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size:14px;
   white-space: pre-wrap;
   word-break: break-word;
   color: #6B7280;
@@ -3339,7 +3341,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 .meta-tag {
-  font-size: 11px;
+  font-size:14px;
   padding: 3px 8px;
   background: #F3F4F6;
   color: #6B7280;
@@ -3367,7 +3369,7 @@ watch(() => props.reportId, (newId) => {
   border: 1px solid #A7F3D0;
   border-radius: 6px;
   color: #065F46;
-  font-size: 12px;
+  font-size:14px;
   font-weight: 500;
 }
 
@@ -3384,7 +3386,7 @@ watch(() => props.reportId, (newId) => {
 .llm-content pre {
   margin: 0;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-size:14px;
   white-space: pre-wrap;
   word-break: break-word;
   color: #4B5563;
@@ -3445,7 +3447,7 @@ watch(() => props.reportId, (newId) => {
   justify-content: center;
   padding: 60px 20px;
   color: #9CA3AF;
-  font-size: 13px;
+  font-size:14px;
 }
 
 .empty-pulse {
@@ -3500,7 +3502,7 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.stat-box .stat-label) {
   display: block;
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
   margin-top: 2px;
   text-transform: uppercase;
@@ -3529,7 +3531,7 @@ watch(() => props.reportId, (newId) => {
   background: #F9FAFB;
   padding: 10px 14px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size:14px;
   color: #374151;
   margin-bottom: 12px;
   border: 1px solid #E5E7EB;
@@ -3541,7 +3543,7 @@ watch(() => props.reportId, (newId) => {
   border: 1px solid #E5E7EB;
   padding: 8px 14px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
   color: #6B7280;
   cursor: pointer;
@@ -3562,7 +3564,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.section-label) {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   color: #6B7280;
   text-transform: uppercase;
@@ -3604,7 +3606,7 @@ watch(() => props.reportId, (newId) => {
   justify-content: center;
   background: #F3F4F6;
   border-radius: 6px;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 700;
   color: #6B7280;
   flex-shrink: 0;
@@ -3616,7 +3618,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.fact-text) {
-  font-size: 12px;
+  font-size:14px;
   color: #4B5563;
   line-height: 1.6;
 }
@@ -3643,13 +3645,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.chip-name) {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 500;
   color: #111827;
 }
 
 :deep(.chip-type) {
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
   background: #E5E7EB;
   padding: 1px 6px;
@@ -3675,7 +3677,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.rel-node) {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 500;
   color: #111827;
   background: #F3F4F6;
@@ -3684,7 +3686,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.rel-edge) {
-  font-size: 10px;
+  font-size:14px;
   font-weight: 600;
   color: #FFFFFF;
   background: #4F46E5;
@@ -3713,7 +3715,7 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.interview-display .header-title) {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #111827;
   letter-spacing: -0.01em;
@@ -3739,25 +3741,25 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .stat-label) {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
   text-transform: lowercase;
 }
 
 :deep(.interview-display .stat-divider) {
   color: #D1D5DB;
-  font-size: 12px;
+  font-size:14px;
 }
 
 :deep(.interview-display .stat-size) {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
   font-family: 'JetBrains Mono', monospace;
 }
 
 :deep(.interview-display .header-topic) {
   margin-top: 4px;
-  font-size: 12px;
+  font-size:14px;
   color: #6B7280;
   line-height: 1.5;
 }
@@ -3800,7 +3802,7 @@ watch(() => props.reportId, (newId) => {
   background: #F9FAFB;
   border: 1px solid #E5E7EB;
   border-radius: 8px;
-  font-size: 12px;
+  font-size:14px;
   font-weight: 500;
   color: #6B7280;
   cursor: pointer;
@@ -3829,7 +3831,7 @@ watch(() => props.reportId, (newId) => {
   justify-content: center;
   background: #E5E7EB;
   color: #6B7280;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 700;
   border-radius: 50%;
   flex-shrink: 0;
@@ -3886,20 +3888,20 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .profile-name) {
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #111827;
   margin-bottom: 2px;
 }
 
 :deep(.interview-display .profile-role) {
-  font-size: 11px;
+  font-size:14px;
   color: #6B7280;
   margin-bottom: 4px;
 }
 
 :deep(.interview-display .profile-bio) {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
   line-height: 1.4;
   display: -webkit-box;
@@ -3918,7 +3920,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .reason-label) {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   color: #64748B;
   text-transform: uppercase;
@@ -3927,7 +3929,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .reason-content) {
-  font-size: 12px;
+  font-size:14px;
   color: #475569;
   line-height: 1.6;
 }
@@ -3962,7 +3964,7 @@ watch(() => props.reportId, (newId) => {
   align-items: center;
   justify-content: center;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 700;
   border-radius: 4px;
   flex-shrink: 0;
@@ -3986,7 +3988,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .qa-sender) {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   color: #9CA3AF;
   margin-bottom: 4px;
@@ -3995,7 +3997,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .qa-text) {
-  font-size: 13px;
+  font-size:14px;
   color: #374151;
   line-height: 1.6;
 }
@@ -4040,7 +4042,7 @@ watch(() => props.reportId, (newId) => {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 4px;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 500;
   color: #9CA3AF;
   cursor: pointer;
@@ -4063,7 +4065,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .answer-text) {
-  font-size: 13px;
+  font-size:14px;
   color: #111827;
   line-height: 1.6;
 }
@@ -4081,7 +4083,7 @@ watch(() => props.reportId, (newId) => {
   border: none;
   border-bottom: 1px dotted #D1D5DB;
   border-radius: 0;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
   color: #9CA3AF;
   cursor: pointer;
@@ -4105,7 +4107,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .quotes-header) {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   color: #9CA3AF;
   text-transform: uppercase;
@@ -4125,7 +4127,7 @@ watch(() => props.reportId, (newId) => {
   background: #FFFFFF;
   border: 1px solid #E5E7EB;
   border-radius: 6px;
-  font-size: 12px;
+  font-size:14px;
   font-style: italic;
   color: #4B5563;
   line-height: 1.5;
@@ -4142,7 +4144,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .summary-header) {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   color: #9CA3AF;
   text-transform: uppercase;
@@ -4151,7 +4153,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.interview-display .summary-content) {
-  font-size: 13px;
+  font-size:14px;
   color: #374151;
   line-height: 1.6;
 }
@@ -4176,7 +4178,7 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.interview-display .summary-content h4),
 :deep(.interview-display .summary-content h5) {
-  font-size: 13px;
+  font-size:14px;
 }
 
 :deep(.interview-display .summary-content p) {
@@ -4250,7 +4252,7 @@ watch(() => props.reportId, (newId) => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size:14px;
 }
 
 :deep(.insight-header .stat-item) {
@@ -4267,7 +4269,7 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.insight-header .stat-label) {
   color: #8B5CF6;
-  font-size: 10px;
+  font-size:14px;
 }
 
 :deep(.insight-header .stat-divider) {
@@ -4277,19 +4279,19 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.insight-header .stat-size) {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
 :deep(.insight-header .header-topic) {
-  font-size: 13px;
+  font-size:14px;
   color: #5B21B6;
   line-height: 1.5;
 }
 
 :deep(.insight-header .header-scenario) {
   margin-top: 6px;
-  font-size: 11px;
+  font-size:14px;
   color: #7C3AED;
 }
 
@@ -4314,7 +4316,7 @@ watch(() => props.reportId, (newId) => {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
   color: #6B7280;
   cursor: pointer;
@@ -4352,13 +4354,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.insight-display .panel-title) {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   color: #374151;
 }
 
 :deep(.insight-display .panel-count) {
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
@@ -4395,14 +4397,14 @@ watch(() => props.reportId, (newId) => {
   background: #E5E7EB;
   border-radius: 50%;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 700;
   color: #6B7280;
 }
 
 :deep(.insight-display .fact-content) {
   flex: 1;
-  font-size: 12px;
+  font-size:14px;
   color: #374151;
   line-height: 1.6;
 }
@@ -4426,13 +4428,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.insight-display .entity-tag .entity-name) {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 500;
   color: #111827;
 }
 
 :deep(.insight-display .entity-tag .entity-type) {
-  font-size: 9px;
+  font-size:14px;
   color: #7C3AED;
   background: #EDE9FE;
   padding: 1px 4px;
@@ -4440,7 +4442,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.insight-display .entity-tag .entity-fact-count) {
-  font-size: 9px;
+  font-size:14px;
   color: #9CA3AF;
   margin-left: 2px;
 }
@@ -4464,13 +4466,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.insight-display .entity-card .entity-name) {
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #111827;
 }
 
 :deep(.insight-display .entity-card .entity-type) {
-  font-size: 10px;
+  font-size:14px;
   color: #7C3AED;
   background: #EDE9FE;
   padding: 2px 6px;
@@ -4480,7 +4482,7 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.insight-display .entity-card .entity-fact-count) {
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
   background: #F3F4F6;
   padding: 2px 6px;
@@ -4491,7 +4493,7 @@ watch(() => props.reportId, (newId) => {
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid #E5E7EB;
-  font-size: 11px;
+  font-size:14px;
   color: #6B7280;
   line-height: 1.5;
 }
@@ -4513,7 +4515,7 @@ watch(() => props.reportId, (newId) => {
   background: #FFFFFF;
   border: 1px solid #D1D5DB;
   border-radius: 4px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
   color: #374151;
 }
@@ -4535,7 +4537,7 @@ watch(() => props.reportId, (newId) => {
   padding: 2px 6px;
   background: #EDE9FE;
   border-radius: 4px;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 500;
   color: #7C3AED;
   white-space: nowrap;
@@ -4557,13 +4559,13 @@ watch(() => props.reportId, (newId) => {
   background: #7C3AED;
   border-radius: 4px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 700;
   color: #FFFFFF;
 }
 
 :deep(.insight-display .subquery-text) {
-  font-size: 12px;
+  font-size:14px;
   color: #374151;
   line-height: 1.5;
 }
@@ -4579,7 +4581,7 @@ watch(() => props.reportId, (newId) => {
   background: #F9FAFB;
   border: 1px solid #E5E7EB;
   border-radius: 6px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
   color: #6B7280;
   cursor: pointer;
@@ -4601,7 +4603,7 @@ watch(() => props.reportId, (newId) => {
 :deep(.quick-search-display .empty-state) {
   padding: 24px;
   text-align: center;
-  font-size: 12px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
@@ -4635,7 +4637,7 @@ watch(() => props.reportId, (newId) => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size:14px;
 }
 
 :deep(.panorama-header .stat-item) {
@@ -4652,7 +4654,7 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.panorama-header .stat-label) {
   color: #60A5FA;
-  font-size: 10px;
+  font-size:14px;
 }
 
 :deep(.panorama-header .stat-divider) {
@@ -4662,12 +4664,12 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.panorama-header .stat-size) {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
 :deep(.panorama-header .header-topic) {
-  font-size: 13px;
+  font-size:14px;
   color: #1E40AF;
   line-height: 1.5;
 }
@@ -4689,7 +4691,7 @@ watch(() => props.reportId, (newId) => {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
   color: #6B7280;
   cursor: pointer;
@@ -4727,13 +4729,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.panorama-display .panel-title) {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   color: #374151;
 }
 
 :deep(.panorama-display .panel-count) {
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
@@ -4772,7 +4774,7 @@ watch(() => props.reportId, (newId) => {
   background: #E5E7EB;
   border-radius: 50%;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 700;
   color: #6B7280;
 }
@@ -4789,14 +4791,14 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.panorama-display .fact-content) {
   flex: 1;
-  font-size: 12px;
+  font-size:14px;
   color: #374151;
   line-height: 1.6;
 }
 
 :deep(.panorama-display .fact-time) {
   display: block;
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
   margin-bottom: 4px;
   font-family: 'JetBrains Mono', monospace;
@@ -4824,13 +4826,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.panorama-display .entity-name) {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 500;
   color: #374151;
 }
 
 :deep(.panorama-display .entity-type) {
-  font-size: 10px;
+  font-size:14px;
   color: #2563EB;
   background: #DBEAFE;
   padding: 2px 6px;
@@ -4867,7 +4869,7 @@ watch(() => props.reportId, (newId) => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size:14px;
 }
 
 :deep(.quicksearch-header .stat-item) {
@@ -4884,7 +4886,7 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.quicksearch-header .stat-label) {
   color: #FB923C;
-  font-size: 10px;
+  font-size:14px;
 }
 
 :deep(.quicksearch-header .stat-divider) {
@@ -4894,12 +4896,12 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.quicksearch-header .stat-size) {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
 :deep(.quicksearch-header .header-query) {
-  font-size: 13px;
+  font-size:14px;
   color: #9A3412;
   line-height: 1.5;
 }
@@ -4925,7 +4927,7 @@ watch(() => props.reportId, (newId) => {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
   color: #6B7280;
   cursor: pointer;
@@ -4968,13 +4970,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.quick-search-display .panel-title) {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   color: #374151;
 }
 
 :deep(.quick-search-display .panel-count) {
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
@@ -5008,7 +5010,7 @@ watch(() => props.reportId, (newId) => {
   background: #E5E7EB;
   border-radius: 50%;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 700;
   color: #6B7280;
 }
@@ -5020,7 +5022,7 @@ watch(() => props.reportId, (newId) => {
 
 :deep(.quick-search-display .fact-content) {
   flex: 1;
-  font-size: 12px;
+  font-size:14px;
   color: #374151;
   line-height: 1.6;
 }
@@ -5048,7 +5050,7 @@ watch(() => props.reportId, (newId) => {
   background: #FFFFFF;
   border: 1px solid #D1D5DB;
   border-radius: 4px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
   color: #374151;
 }
@@ -5070,7 +5072,7 @@ watch(() => props.reportId, (newId) => {
   padding: 2px 6px;
   background: #FFEDD5;
   border-radius: 4px;
-  font-size: 10px;
+  font-size:14px;
   font-weight: 500;
   color: #C2410C;
   white-space: nowrap;
@@ -5094,13 +5096,13 @@ watch(() => props.reportId, (newId) => {
 }
 
 :deep(.quick-search-display .node-name) {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 500;
   color: #374151;
 }
 
 :deep(.quick-search-display .node-type) {
-  font-size: 10px;
+  font-size:14px;
   color: #EA580C;
   background: #FFEDD5;
   padding: 2px 6px;
@@ -5123,7 +5125,7 @@ watch(() => props.reportId, (newId) => {
   border-bottom: 1px solid #333;
   padding-bottom: 8px;
   margin-bottom: 8px;
-  font-size: 10px;
+  font-size:14px;
   color: #666;
 }
 
@@ -5145,7 +5147,7 @@ watch(() => props.reportId, (newId) => {
 .log-content::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
 
 .log-line {
-  font-size: 11px;
+  font-size:14px;
   line-height: 1.5;
 }
 

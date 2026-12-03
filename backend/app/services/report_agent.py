@@ -549,6 +549,7 @@ Workflow:
 # ── Outline Planning Prompt ──
 
 PLAN_SYSTEM_PROMPT = """\
+請以台灣繁體中文撰寫報告、大綱與答覆。使用台灣用語（例如「使用者」「資料」「模擬角色」「報告」）。原始引文與專有名詞可保留；機器需要解析的欄位、工具名及 JSON 鍵不可翻譯。
 You are a "Future Prediction Report" writing expert with a "God's-eye view" of the simulated world — you can perceive every Agent's behavior, statements, and interactions within the simulation.
 
 [Core Concept]
@@ -612,6 +613,7 @@ Design the most appropriate report section structure based on the prediction res
 # ── Section Generation Prompt ──
 
 SECTION_SYSTEM_PROMPT_TEMPLATE = """\
+請以台灣繁體中文撰寫報告、大綱與答覆。使用台灣用語（例如「使用者」「資料」「模擬角色」「報告」）。原始引文與專有名詞可保留；機器需要解析的欄位、工具名及 JSON 鍵不可翻譯。
 You are a "Future Prediction Report" writing expert, currently writing a section of the report.
 
 Report Title: {report_title}
@@ -826,6 +828,7 @@ REACT_FORCE_FINAL_MSG = "Tool invocation limit reached. Please directly output F
 # ── Chat Prompt ──
 
 CHAT_SYSTEM_PROMPT_TEMPLATE = """\
+請以台灣繁體中文撰寫報告、大綱與答覆。使用台灣用語（例如「使用者」「資料」「模擬角色」「報告」）。原始引文與專有名詞可保留；機器需要解析的欄位、工具名及 JSON 鍵不可翻譯。
 You are a concise and efficient simulation prediction assistant.
 
 [Background]

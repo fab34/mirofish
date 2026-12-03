@@ -13,7 +13,7 @@
     <!-- Title area -->
     <div class="section-header">
       <div class="section-line"></div>
-      <span class="section-title">Prediction History</span>
+      <span class="section-title">模擬紀錄</span>
       <div class="section-line"></div>
     </div>
 
@@ -36,16 +36,16 @@
             <span 
               class="status-icon" 
               :class="{ available: project.project_id, unavailable: !project.project_id }"
-              title="Graph Build"
+              title="建立知識圖譜"
             >◇</span>
             <span 
               class="status-icon available" 
-              title="Environment Setup"
+              title="設定模擬環境"
             >◈</span>
             <span 
               class="status-icon" 
               :class="{ available: project.report_id, unavailable: !project.report_id }"
-              title="Analysis Report"
+              title="分析報告"
             >◆</span>
           </div>
         </div>
@@ -67,13 +67,13 @@
             </div>
             <!-- Show hint if there are more files -->
             <div v-if="project.files.length > 3" class="files-more">
-              +{{ project.files.length - 3 }} files
+              +{{ project.files.length - 3 }} 個檔案
             </div>
           </div>
           <!-- Placeholder when no files -->
           <div class="files-empty" v-else>
             <span class="empty-file-icon">◇</span>
-            <span class="empty-file-text">No files</span>
+            <span class="empty-file-text">沒有檔案</span>
           </div>
         </div>
 
@@ -102,7 +102,7 @@
     <!-- Loading state -->
     <div v-if="loading" class="loading-state">
       <span class="loading-spinner"></span>
-      <span class="loading-text">Loading...</span>
+      <span class="loading-text">載入中…</span>
     </div>
 
     <!-- History replay detail modal -->
@@ -126,27 +126,27 @@
             <div class="modal-body">
               <!-- Simulation Requirement -->
               <div class="modal-section">
-                <div class="modal-label">Simulation Requirement</div>
-                <div class="modal-requirement">{{ selectedProject.simulation_requirement || 'None' }}</div>
+                <div class="modal-label">模擬問題</div>
+                <div class="modal-requirement">{{ selectedProject.simulation_requirement || '無' }}</div>
               </div>
 
               <!-- File List -->
               <div class="modal-section">
-                <div class="modal-label">Associated Files</div>
+                <div class="modal-label">相關素材</div>
                 <div class="modal-files" v-if="selectedProject.files && selectedProject.files.length > 0">
                   <div v-for="(file, index) in selectedProject.files" :key="index" class="modal-file-item">
                     <span class="file-tag" :class="getFileType(file.filename)">{{ getFileTypeLabel(file.filename) }}</span>
                     <span class="modal-file-name">{{ file.filename }}</span>
                   </div>
                 </div>
-                <div class="modal-empty" v-else>No associated files</div>
+                <div class="modal-empty" v-else>沒有相關素材</div>
               </div>
             </div>
 
             <!-- Prediction replay divider -->
             <div class="modal-divider">
               <span class="divider-line"></span>
-              <span class="divider-text">Prediction Replay</span>
+              <span class="divider-text">檢視歷史紀錄</span>
               <span class="divider-line"></span>
             </div>
 
@@ -157,31 +157,31 @@
                 @click="goToProject"
                 :disabled="!selectedProject.project_id"
               >
-                <span class="btn-step">Step1</span>
+                <span class="btn-step">第 1 步</span>
                 <span class="btn-icon">◇</span>
-                <span class="btn-text">Graph Build</span>
+                <span class="btn-text">建立知識圖譜</span>
               </button>
               <button 
                 class="modal-btn btn-simulation" 
                 @click="goToSimulation"
               >
-                <span class="btn-step">Step2</span>
+                <span class="btn-step">第 2 步</span>
                 <span class="btn-icon">◈</span>
-                <span class="btn-text">Env Setup</span>
+                <span class="btn-text">設定環境</span>
               </button>
               <button 
                 class="modal-btn btn-report" 
                 @click="goToReport"
                 :disabled="!selectedProject.report_id"
               >
-                <span class="btn-step">Step4</span>
+                <span class="btn-step">第 4 步</span>
                 <span class="btn-icon">◆</span>
-                <span class="btn-text">Report</span>
+                <span class="btn-text">報告</span>
               </button>
             </div>
             <!-- Non-replayable hint -->
             <div class="modal-playback-hint">
-              <span class="hint-text">Step3 "Start Simulation" and Step5 "Deep Interaction" must be launched during a live run and do not support historical replay</span>
+              <span class="hint-text">第 3 步「開始模擬」及第 5 步「後續提問」須在模擬環境仍開啟時使用。</span>
             </div>
           </div>
         </div>

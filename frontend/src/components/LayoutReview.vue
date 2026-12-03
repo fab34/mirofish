@@ -71,8 +71,9 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import service from '../api/index'
 import { prepareLayoutImage } from '../utils/imageIntake.js'
+import { packLayoutEvidence } from '../store/layoutEvidence.js'
 
-const emit = defineEmits(['state'])
+const emit = defineEmits(['state', 'availability'])
 const items = ref([])
 const summary = ref('')
 const reports = ref([])
@@ -109,6 +110,7 @@ onMounted(async () => {
   try {
     enabled.value = (await service.get('/api/image-review/status')).data?.enabled === true
   } catch { enabled.value = false }
+  emit('availability', enabled.value)
 })
 onUnmounted(() => {
   disposed = true
@@ -142,7 +144,7 @@ async function add(incoming) {
       try {
         const result = await prepareLayoutImage(file)
         if (disposed) return
-        items.value.push({ ...result, url: URL.createObjectURL(result.file) })
+        items.value.push({ ...result, originalFile: file, url: URL.createObjectURL(result.file) })
         reset()
       } catch (err) { error.value = err.message }
     }
@@ -225,7 +227,8 @@ function approve() {
 
   const file = new File([text], '排版素材摘要.md', { type: 'text/markdown' })
   accepted.value = true
-  emit('state', { pending: false, file, audience: audience.value.trim(), context: context.value })
+  emit('state', { pending: false, file, audience: audience.value.trim(), context: context.value,
+    images: packLayoutEvidence(items.value, reports.value) })
 }
 </script>
 

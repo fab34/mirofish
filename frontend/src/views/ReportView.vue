@@ -15,15 +15,15 @@
             :class="{ active: viewMode === mode }"
             @click="viewMode = mode"
           >
-            {{ { graph: 'Graph', split: 'Dual Panel', workbench: 'Workbench' }[mode] }}
+            {{ { graph: '圖譜', split: '雙欄', workbench: '工作台' }[mode] }}
           </button>
         </div>
       </div>
 
       <div class="header-right">
         <div class="workflow-step">
-          <span class="step-num">Step 4/5</span>
-          <span class="step-name">Report Generation</span>
+          <span class="step-num">第 4／5 步</span>
+          <span class="step-name">產出報告</span>
         </div>
         <div class="step-divider"></div>
         <span class="status-indicator" :class="statusClass">
@@ -55,7 +55,12 @@
           :systemLogs="systemLogs"
           @add-log="addLog"
           @update-status="updateStatus"
-        />
+        >
+          <template #evidence>
+            <LayoutEvidenceReport :project-id="evidenceProjectId" :report-id="currentReportId"
+              :ready="currentStatus === 'completed' || reportCompleted" :image-project="imageProject" />
+          </template>
+        </Step4Report>
       </div>
     </main>
   </div>
@@ -66,6 +71,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GraphPanel from '../components/GraphPanel.vue'
 import Step4Report from '../components/Step4Report.vue'
+import LayoutEvidenceReport from '../components/LayoutEvidenceReport.vue'
 import { getProject, getGraphData } from '../api/graph'
 import { getSimulation } from '../api/simulation'
 import { getReport } from '../api/report'
@@ -84,6 +90,9 @@ const viewMode = ref('workbench')
 // Data State
 const currentReportId = ref(route.params.reportId)
 const simulationId = ref(null)
+const evidenceProjectId = ref(null)
+const reportCompleted = ref(false)
+const imageProject = computed(() => String(projectData.value?.simulation_requirement || "").includes("進行排版試讀"))
 const projectData = ref(null)
 const graphData = ref(null)
 const graphLoading = ref(false)
@@ -109,14 +118,14 @@ const statusClass = computed(() => {
 })
 
 const statusText = computed(() => {
-  if (currentStatus.value === 'error') return 'Error'
-  if (currentStatus.value === 'completed') return 'Completed'
-  return 'Generating'
+  if (currentStatus.value === 'error') return '發生錯誤'
+  if (currentStatus.value === 'completed') return '已完成'
+  return '產生中'
 })
 
 // --- Helpers ---
 const addLog = (msg) => {
-  const time = new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + new Date().getMilliseconds().toString().padStart(3, '0')
+  const time = new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + new Date().getMilliseconds().toString().padStart(3, '0')
   systemLogs.value.push({ time, msg })
   if (systemLogs.value.length > 200) {
     systemLogs.value.shift()
@@ -145,6 +154,7 @@ const loadReportData = async () => {
     const reportRes = await getReport(currentReportId.value)
     if (reportRes.success && reportRes.data) {
       const reportData = reportRes.data
+      reportCompleted.value = reportData.status === "completed"
       simulationId.value = reportData.simulation_id
       
       if (simulationId.value) {
@@ -155,6 +165,7 @@ const loadReportData = async () => {
           
           // Get project info
           if (simData.project_id) {
+            evidenceProjectId.value = simData.project_id
             const projRes = await getProject(simData.project_id)
             if (projRes.success && projRes.data) {
               projectData.value = projRes.data
@@ -202,6 +213,8 @@ const refreshGraph = () => {
 watch(() => route.params.reportId, (newId) => {
   if (newId && newId !== currentReportId.value) {
     currentReportId.value = newId
+    evidenceProjectId.value = null
+    reportCompleted.value = false
     loadReportData()
   }
 }, { immediate: true })
@@ -219,7 +232,7 @@ onMounted(() => {
   flex-direction: column;
   background: #FFF;
   overflow: hidden;
-  font-family: 'Space Grotesk', 'Noto Sans SC', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Noto Sans TC', system-ui, sans-serif;
 }
 
 /* Header */

@@ -6,36 +6,35 @@
         <div class="card-header">
           <div class="step-info">
             <span class="step-num">01</span>
-            <span class="step-title">Simulation Instance Initialization</span>
+            <span class="step-title">初始化模擬</span>
           </div>
           <div class="step-status">
-            <span v-if="phase > 0" class="badge success">Completed</span>
-            <span v-else class="badge processing">Initializing</span>
+            <span v-if="phase > 0" class="badge success">已完成</span>
+            <span v-else class="badge processing">初始化中</span>
           </div>
         </div>
 
         <div class="card-content">
           <p class="api-note">POST /api/simulation/create</p>
           <p class="description">
-            Create a new simulation instance and fetch simulation world parameter templates
-          </p>
+建立模擬並讀取初始設定。</p>
 
           <div v-if="simulationId" class="info-card">
             <div class="info-row">
-              <span class="info-label">Project ID</span>
+              <span class="info-label">專案編號</span>
               <span class="info-value mono">{{ projectData?.project_id }}</span>
             </div>
             <div class="info-row">
-              <span class="info-label">Graph ID</span>
+              <span class="info-label">圖譜編號</span>
               <span class="info-value mono">{{ projectData?.graph_id }}</span>
             </div>
             <div class="info-row">
-              <span class="info-label">Simulation ID</span>
+              <span class="info-label">模擬編號</span>
               <span class="info-value mono">{{ simulationId }}</span>
             </div>
             <div class="info-row">
-              <span class="info-label">Task ID</span>
-              <span class="info-value mono">{{ taskId || 'Async task completed' }}</span>
+              <span class="info-label">工作編號</span>
+              <span class="info-value mono">{{ taskId || '背景工作已完成' }}</span>
             </div>
           </div>
         </div>
@@ -46,41 +45,40 @@
         <div class="card-header">
           <div class="step-info">
             <span class="step-num">02</span>
-            <span class="step-title">Generate Agent Personas</span>
+            <span class="step-title">建立模擬角色</span>
           </div>
           <div class="step-status">
-            <span v-if="phase > 1" class="badge success">Completed</span>
+            <span v-if="phase > 1" class="badge success">已完成</span>
             <span v-else-if="phase === 1" class="badge processing">{{ prepareProgress }}%</span>
-            <span v-else class="badge pending">Waiting</span>
+            <span v-else class="badge pending">等待中</span>
           </div>
         </div>
 
         <div class="card-content">
           <p class="api-note">POST /api/simulation/prepare</p>
           <p class="description">
-            Combines context to automatically invoke tools for extracting entities and relationships from the knowledge graph, initializing simulated individuals, and assigning them unique behaviors and memories based on reality seeds
-          </p>
+AI 依圖譜中的人物、情境與事件，設定角色的行為和背景。</p>
 
           <!-- Profiles Stats -->
           <div v-if="profiles.length > 0" class="stats-grid">
             <div class="stat-card">
               <span class="stat-value">{{ profiles.length }}</span>
-              <span class="stat-label">Current Agents</span>
+              <span class="stat-label">已建立角色</span>
             </div>
             <div class="stat-card">
               <span class="stat-value">{{ expectedTotal || '-' }}</span>
-              <span class="stat-label">Expected Total Agents</span>
+              <span class="stat-label">預計角色總數</span>
             </div>
             <div class="stat-card">
               <span class="stat-value">{{ totalTopicsCount }}</span>
-              <span class="stat-label">Reality Seed Related Topics</span>
+              <span class="stat-label">素材相關主題</span>
             </div>
           </div>
 
           <!-- Profiles List Preview -->
           <div v-if="profiles.length > 0" class="profiles-preview">
             <div class="preview-header">
-              <span class="preview-title">Generated Agent Personas</span>
+              <span class="preview-title">已建立的模擬角色</span>
             </div>
             <div class="profiles-list">
               <div 
@@ -90,13 +88,13 @@
                 @click="selectProfile(profile)"
               >
                 <div class="profile-header">
-                  <span class="profile-realname">{{ profile.username || 'Unknown' }}</span>
+                  <span class="profile-realname">{{ profile.username || '不明' }}</span>
                   <span class="profile-username">@{{ profile.name || `agent_${idx}` }}</span>
                 </div>
                 <div class="profile-meta">
-                  <span class="profile-profession">{{ profile.profession || 'Unknown profession' }}</span>
+                  <span class="profile-profession">{{ profile.profession || '未設定職業' }}</span>
                 </div>
-                <p class="profile-bio">{{ profile.bio || 'No bio available' }}</p>
+                <p class="profile-bio">{{ profile.bio || '沒有角色簡介' }}</p>
                 <div v-if="profile.interested_topics?.length" class="profile-topics">
                   <span 
                     v-for="topic in profile.interested_topics.slice(0, 3)" 
@@ -118,20 +116,19 @@
         <div class="card-header">
           <div class="step-info">
             <span class="step-num">03</span>
-            <span class="step-title">Generate Dual-Platform Simulation Config</span>
+            <span class="step-title">設定雙場域模擬</span>
           </div>
           <div class="step-status">
-            <span v-if="phase > 2" class="badge success">Completed</span>
-            <span v-else-if="phase === 2" class="badge processing">Generating</span>
-            <span v-else class="badge pending">Waiting</span>
+            <span v-if="phase > 2" class="badge success">已完成</span>
+            <span v-else-if="phase === 2" class="badge processing">產生中</span>
+            <span v-else class="badge pending">等待中</span>
           </div>
         </div>
 
         <div class="card-content">
           <p class="api-note">POST /api/simulation/prepare</p>
           <p class="description">
-            LLM intelligently configures world time flow, recommendation algorithms, individual activity periods, posting frequency, and event triggers based on simulation requirements and reality seeds
-          </p>
+AI 依問題與素材設定時間、角色活動時段、發文頻率及初始事件。</p>
           
           <!-- Config Preview -->
           <div v-if="simulationConfig" class="config-detail-panel">
@@ -139,40 +136,40 @@
             <div class="config-block">
               <div class="config-grid">
                 <div class="config-item">
-                  <span class="config-item-label">Simulation Duration</span>
-                  <span class="config-item-value">{{ simulationConfig.time_config?.total_simulation_hours || '-' }} hours</span>
+                  <span class="config-item-label">模擬期間</span>
+                  <span class="config-item-value">{{ simulationConfig.time_config?.total_simulation_hours || '-' }} 小時</span>
                 </div>
                 <div class="config-item">
-                  <span class="config-item-label">Round Duration</span>
-                  <span class="config-item-value">{{ simulationConfig.time_config?.minutes_per_round || '-' }} min</span>
+                  <span class="config-item-label">每回合長度</span>
+                  <span class="config-item-value">{{ simulationConfig.time_config?.minutes_per_round || '-' }} 分鐘</span>
                 </div>
                 <div class="config-item">
-                  <span class="config-item-label">Total Rounds</span>
-                  <span class="config-item-value">{{ Math.floor((simulationConfig.time_config?.total_simulation_hours * 60 / simulationConfig.time_config?.minutes_per_round)) || '-' }} rounds</span>
+                  <span class="config-item-label">總回合數</span>
+                  <span class="config-item-value">{{ Math.floor((simulationConfig.time_config?.total_simulation_hours * 60 / simulationConfig.time_config?.minutes_per_round)) || '-' }} 回合</span>
                 </div>
                 <div class="config-item">
-                  <span class="config-item-label">Active/Hour</span>
+                  <span class="config-item-label">每小時活躍角色</span>
                   <span class="config-item-value">{{ simulationConfig.time_config?.agents_per_hour_min }}-{{ simulationConfig.time_config?.agents_per_hour_max }}</span>
                 </div>
               </div>
               <div class="time-periods">
                 <div class="period-item">
-                  <span class="period-label">Peak Hours</span>
+                  <span class="period-label">尖峰時段</span>
                   <span class="period-hours">{{ simulationConfig.time_config?.peak_hours?.join(':00, ') }}:00</span>
                   <span class="period-multiplier">×{{ simulationConfig.time_config?.peak_activity_multiplier }}</span>
                 </div>
                 <div class="period-item">
-                  <span class="period-label">Work Hours</span>
+                  <span class="period-label">上班時段</span>
                   <span class="period-hours">{{ simulationConfig.time_config?.work_hours?.[0] }}:00-{{ simulationConfig.time_config?.work_hours?.slice(-1)[0] }}:00</span>
                   <span class="period-multiplier">×{{ simulationConfig.time_config?.work_activity_multiplier }}</span>
                 </div>
                 <div class="period-item">
-                  <span class="period-label">Morning Hours</span>
+                  <span class="period-label">上午時段</span>
                   <span class="period-hours">{{ simulationConfig.time_config?.morning_hours?.[0] }}:00-{{ simulationConfig.time_config?.morning_hours?.slice(-1)[0] }}:00</span>
                   <span class="period-multiplier">×{{ simulationConfig.time_config?.morning_activity_multiplier }}</span>
                 </div>
                 <div class="period-item">
-                  <span class="period-label">Off-Peak Hours</span>
+                  <span class="period-label">離峰時段</span>
                   <span class="period-hours">{{ simulationConfig.time_config?.off_peak_hours?.[0] }}:00-{{ simulationConfig.time_config?.off_peak_hours?.slice(-1)[0] }}:00</span>
                   <span class="period-multiplier">×{{ simulationConfig.time_config?.off_peak_activity_multiplier }}</span>
                 </div>
@@ -182,8 +179,8 @@
             <!-- Agent Configuration -->
             <div class="config-block">
               <div class="config-block-header">
-                <span class="config-block-title">Agent Configuration</span>
-                <span class="config-block-badge">{{ simulationConfig.agent_configs?.length || 0 }} agents</span>
+                <span class="config-block-title">角色設定</span>
+                <span class="config-block-badge">{{ simulationConfig.agent_configs?.length || 0 }} 位角色</span>
               </div>
               <div class="agents-cards">
                 <div 
@@ -194,7 +191,7 @@
                   <!-- Card Header -->
                   <div class="agent-card-header">
                     <div class="agent-identity">
-                      <span class="agent-id">Agent {{ agent.agent_id }}</span>
+                      <span class="agent-id">角色 {{ agent.agent_id }}</span>
                       <span class="agent-name">{{ agent.entity_name }}</span>
                     </div>
                     <div class="agent-tags">
@@ -205,7 +202,7 @@
                   
                   <!-- Activity Timeline -->
                   <div class="agent-timeline">
-                    <span class="timeline-label">Active Hours</span>
+                    <span class="timeline-label">活躍時段</span>
                     <div class="mini-timeline">
                       <div 
                         v-for="hour in 24" 
@@ -228,34 +225,34 @@
                   <div class="agent-params">
                     <div class="param-group">
                       <div class="param-item">
-                        <span class="param-label">Posts/hr</span>
+                        <span class="param-label">每小時發文</span>
                         <span class="param-value">{{ agent.posts_per_hour }}</span>
                       </div>
                       <div class="param-item">
-                        <span class="param-label">Comments/hr</span>
+                        <span class="param-label">每小時留言</span>
                         <span class="param-value">{{ agent.comments_per_hour }}</span>
                       </div>
                       <div class="param-item">
-                        <span class="param-label">Response Delay</span>
-                        <span class="param-value">{{ agent.response_delay_min }}-{{ agent.response_delay_max }}min</span>
+                        <span class="param-label">回應延遲</span>
+                        <span class="param-value">{{ agent.response_delay_min }}-{{ agent.response_delay_max }} 分鐘</span>
                       </div>
                     </div>
                     <div class="param-group">
                       <div class="param-item">
-                        <span class="param-label">Activity Level</span>
+                        <span class="param-label">活躍程度</span>
                         <span class="param-value with-bar">
                           <span class="mini-bar" :style="{ width: (agent.activity_level * 100) + '%' }"></span>
                           {{ (agent.activity_level * 100).toFixed(0) }}%
                         </span>
                       </div>
                       <div class="param-item">
-                        <span class="param-label">Sentiment Bias</span>
+                        <span class="param-label">情緒傾向</span>
                         <span class="param-value" :class="agent.sentiment_bias > 0 ? 'positive' : agent.sentiment_bias < 0 ? 'negative' : 'neutral'">
                           {{ agent.sentiment_bias > 0 ? '+' : '' }}{{ agent.sentiment_bias?.toFixed(1) }}
                         </span>
                       </div>
                       <div class="param-item">
-                        <span class="param-label">Influence</span>
+                        <span class="param-label">影響力</span>
                         <span class="param-value highlight">{{ agent.influence_weight?.toFixed(1) }}</span>
                       </div>
                     </div>
@@ -267,59 +264,59 @@
             <!-- Platform Config -->
             <div class="config-block">
               <div class="config-block-header">
-                <span class="config-block-title">Recommendation Algorithm Config</span>
+                <span class="config-block-title">推薦演算法設定</span>
               </div>
               <div class="platforms-grid">
                 <div v-if="simulationConfig.twitter_config" class="platform-card">
                   <div class="platform-card-header">
-                    <span class="platform-name">Platform 1: Plaza / Info Feed</span>
+                    <span class="platform-name">場域 1：資訊廣場</span>
                   </div>
                   <div class="platform-params">
                     <div class="param-row">
-                      <span class="param-label">Recency Weight</span>
+                      <span class="param-label">時效權重</span>
                       <span class="param-value">{{ simulationConfig.twitter_config.recency_weight }}</span>
                     </div>
                     <div class="param-row">
-                      <span class="param-label">Popularity Weight</span>
+                      <span class="param-label">熱門度權重</span>
                       <span class="param-value">{{ simulationConfig.twitter_config.popularity_weight }}</span>
                     </div>
                     <div class="param-row">
-                      <span class="param-label">Relevance Weight</span>
+                      <span class="param-label">關聯度權重</span>
                       <span class="param-value">{{ simulationConfig.twitter_config.relevance_weight }}</span>
                     </div>
                     <div class="param-row">
-                      <span class="param-label">Viral Threshold</span>
+                      <span class="param-label">擴散門檻</span>
                       <span class="param-value">{{ simulationConfig.twitter_config.viral_threshold }}</span>
                     </div>
                     <div class="param-row">
-                      <span class="param-label">Echo Chamber Strength</span>
+                      <span class="param-label">同溫層強度</span>
                       <span class="param-value">{{ simulationConfig.twitter_config.echo_chamber_strength }}</span>
                     </div>
                   </div>
                 </div>
                 <div v-if="simulationConfig.reddit_config" class="platform-card">
                   <div class="platform-card-header">
-                    <span class="platform-name">Platform 2: Topic / Community</span>
+                    <span class="platform-name">場域 2：主題社群</span>
                   </div>
                   <div class="platform-params">
                     <div class="param-row">
-                      <span class="param-label">Recency Weight</span>
+                      <span class="param-label">時效權重</span>
                       <span class="param-value">{{ simulationConfig.reddit_config.recency_weight }}</span>
                     </div>
                     <div class="param-row">
-                      <span class="param-label">Popularity Weight</span>
+                      <span class="param-label">熱門度權重</span>
                       <span class="param-value">{{ simulationConfig.reddit_config.popularity_weight }}</span>
                     </div>
                     <div class="param-row">
-                      <span class="param-label">Relevance Weight</span>
+                      <span class="param-label">關聯度權重</span>
                       <span class="param-value">{{ simulationConfig.reddit_config.relevance_weight }}</span>
                     </div>
                     <div class="param-row">
-                      <span class="param-label">Viral Threshold</span>
+                      <span class="param-label">擴散門檻</span>
                       <span class="param-value">{{ simulationConfig.reddit_config.viral_threshold }}</span>
                     </div>
                     <div class="param-row">
-                      <span class="param-label">Echo Chamber Strength</span>
+                      <span class="param-label">同溫層強度</span>
                       <span class="param-value">{{ simulationConfig.reddit_config.echo_chamber_strength }}</span>
                     </div>
                   </div>
@@ -330,7 +327,7 @@
             <!-- LLM Config Reasoning -->
             <div v-if="simulationConfig.generation_reasoning" class="config-block">
               <div class="config-block-header">
-                <span class="config-block-title">LLM Config Reasoning</span>
+                <span class="config-block-title">AI 的設定依據</span>
               </div>
               <div class="reasoning-content">
                 <div 
@@ -351,20 +348,19 @@
         <div class="card-header">
           <div class="step-info">
             <span class="step-num">04</span>
-            <span class="step-title">Initial Activation Orchestration</span>
+            <span class="step-title">設定初始事件</span>
           </div>
           <div class="step-status">
-            <span v-if="phase > 3" class="badge success">Completed</span>
-            <span v-else-if="phase === 3" class="badge processing">Orchestrating</span>
-            <span v-else class="badge pending">Waiting</span>
+            <span v-if="phase > 3" class="badge success">已完成</span>
+            <span v-else-if="phase === 3" class="badge processing">設定中</span>
+            <span v-else class="badge pending">等待中</span>
           </div>
         </div>
 
         <div class="card-content">
           <p class="api-note">POST /api/simulation/prepare</p>
           <p class="description">
-            Auto-generates initial activation events and trending topics based on narrative direction to guide the simulation world's initial state
-          </p>
+依模擬問題建立起始事件與熱門主題。</p>
 
           <div v-if="simulationConfig?.event_config" class="orchestration-content">
             <!-- Narrative Direction -->
@@ -380,14 +376,13 @@
                     </linearGradient>
                   </defs>
                 </svg>
-                Narrative Guidance Direction
-              </span>
+情境設定</span>
               <p class="narrative-text">{{ simulationConfig.event_config.narrative_direction }}</p>
             </div>
 
             <!-- Hot Topics -->
             <div class="topics-section">
-              <span class="box-label">Initial Hot Topics</span>
+              <span class="box-label">起始熱門主題</span>
               <div class="hot-topics-grid">
                 <span v-for="topic in simulationConfig.event_config.hot_topics" :key="topic" class="hot-topic-tag">
                   # {{ topic }}
@@ -397,7 +392,7 @@
 
             <!-- Initial Posts -->
             <div class="initial-posts-section">
-              <span class="box-label">Initial Activation Sequence ({{ simulationConfig.event_config.initial_posts.length }})</span>
+              <span class="box-label">起始事件（{{ simulationConfig.event_config.initial_posts.length }})</span>
               <div class="posts-timeline">
                 <div v-for="(post, idx) in simulationConfig.event_config.initial_posts" :key="idx" class="timeline-item">
                   <div class="timeline-marker"></div>
@@ -405,7 +400,7 @@
                     <div class="post-header">
                       <span class="post-role">{{ post.poster_type }}</span>
                       <span class="post-agent-info">
-                        <span class="post-id">Agent {{ post.poster_agent_id }}</span>
+                        <span class="post-id">角色 {{ post.poster_agent_id }}</span>
                         <span class="post-username">@{{ getAgentUsername(post.poster_agent_id) }}</span>
                       </span>
                     </div>
@@ -423,29 +418,29 @@
         <div class="card-header">
           <div class="step-info">
             <span class="step-num">05</span>
-            <span class="step-title">Setup Complete</span>
+            <span class="step-title">設定完成</span>
           </div>
           <div class="step-status">
-            <span v-if="phase >= 4" class="badge processing">In Progress</span>
-            <span v-else class="badge pending">Waiting</span>
+            <span v-if="phase >= 4" class="badge processing">進行中</span>
+            <span v-else class="badge pending">等待中</span>
           </div>
         </div>
 
         <div class="card-content">
           <p class="api-note">POST /api/simulation/start</p>
-          <p class="description">Simulation environment is ready. You can start the simulation now.</p>
+          <p class="description">環境已就緒，可以開始模擬。</p>
           
           <!-- Simulation Rounds Config - only show after config generation completes -->
           <div v-if="simulationConfig && autoGeneratedRounds" class="rounds-config-section">
             <div class="rounds-header">
               <div class="header-left">
-                <span class="section-title">Simulation Rounds Setting</span>
-                <span class="section-desc">MiroFish auto-plans prediction over <span class="desc-highlight">{{ simulationConfig?.time_config?.total_simulation_hours || '-' }}</span> hours of real time, each round represents <span class="desc-highlight">{{ simulationConfig?.time_config?.minutes_per_round || '-' }}</span> minutes of time flow</span>
+                <span class="section-title">設定模擬回合數</span>
+                <span class="section-desc">MiroFish 預設模擬<span class="desc-highlight">{{ simulationConfig?.time_config?.total_simulation_hours || '-' }}</span>小時的情境，每回合代表<span class="desc-highlight">{{ simulationConfig?.time_config?.minutes_per_round || '-' }}</span>分鐘的模擬時間</span>
               </div>
               <label class="switch-control">
                 <input type="checkbox" v-model="useCustomRounds">
                 <span class="switch-track"></span>
-                <span class="switch-label">Custom</span>
+                <span class="switch-label">自訂</span>
               </label>
             </div>
             
@@ -454,10 +449,10 @@
                 <div class="slider-display">
                   <div class="slider-main-value">
                     <span class="val-num">{{ customMaxRounds }}</span>
-                    <span class="val-unit">rounds</span>
+                    <span class="val-unit">回合</span>
                   </div>
                   <div class="slider-meta-info">
-                    <span>For 100 agents: estimated ~{{ Math.round(customMaxRounds * 0.6) }} min</span>
+                    <span>以 100 位角色估算，約 {{ Math.round(customMaxRounds * 0.6) }} 分鐘</span>
                   </div>
                 </div>
 
@@ -478,7 +473,7 @@
                       :class="{ active: customMaxRounds === 40 }"
                       @click="customMaxRounds = 40"
                       :style="{ position: 'absolute', left: `calc(${(40 - 10) / (autoGeneratedRounds - 10) * 100}% - 30px)` }"
-                    >40 (Recommended)</span>
+                    >40（建議）</span>
                     <span>{{ autoGeneratedRounds }}</span>
                   </div>
                 </div>
@@ -488,7 +483,7 @@
                 <div class="auto-info-card">
                   <div class="auto-value">
                     <span class="val-num">{{ autoGeneratedRounds }}</span>
-                    <span class="val-unit">rounds</span>
+                    <span class="val-unit">回合</span>
                   </div>
                   <div class="auto-content">
                     <div class="auto-meta-row">
@@ -497,11 +492,11 @@
                           <circle cx="12" cy="12" r="10"></circle>
                           <polyline points="12 6 12 12 16 14"></polyline>
                         </svg>
-                        For 100 agents: estimated {{ Math.round(autoGeneratedRounds * 0.6) }} min
+                        以 100 位角色估算，約 {{ Math.round(autoGeneratedRounds * 0.6) }} 分鐘
                       </span>
                     </div>
                     <div class="auto-desc">
-                      <p class="highlight-tip" @click="useCustomRounds = true">For first-time runs, we strongly recommend switching to ‘Custom mode’ to reduce simulation rounds for a quick preview and lower error risk ➝</p>
+                      <p class="highlight-tip" @click="useCustomRounds = true">第一次建議先用「自訂」，減少回合數，確認結果方向再加長。</p>
                     </div>
                   </div>
                 </div>
@@ -514,15 +509,13 @@
               class="action-btn secondary"
               @click="$emit('go-back')"
             >
-              ← Back to Graph Build
-            </button>
+← 返回知識圖譜</button>
             <button 
               class="action-btn primary"
               :disabled="phase < 4"
               @click="handleStartSimulation"
             >
-              Start Dual-World Parallel Simulation ➝
-            </button>
+開始雙場域模擬 ➝</button>
           </div>
         </div>
       </div>
@@ -547,32 +540,32 @@
           <!-- Basic Info -->
           <div class="modal-info-grid">
             <div class="info-item">
-              <span class="info-label">Apparent Age</span>
-              <span class="info-value">{{ selectedProfile.age || '-' }} years old</span>
+              <span class="info-label">模擬年齡</span>
+              <span class="info-value">{{ selectedProfile.age || '-' }} 歲</span>
             </div>
             <div class="info-item">
-              <span class="info-label">Apparent Gender</span>
-              <span class="info-value">{{ { male: 'Male', female: 'Female', other: 'Other' }[selectedProfile.gender] || selectedProfile.gender }}</span>
+              <span class="info-label">模擬性別</span>
+              <span class="info-value">{{ { male: '男性', female: '女性', other: '其他' }[selectedProfile.gender] || selectedProfile.gender }}</span>
             </div>
             <div class="info-item">
-              <span class="info-label">Country/Region</span>
+              <span class="info-label">國家／地區</span>
               <span class="info-value">{{ selectedProfile.country || '-' }}</span>
             </div>
             <div class="info-item">
-              <span class="info-label">Apparent MBTI</span>
+              <span class="info-label">模擬人格類型</span>
               <span class="info-value mbti">{{ selectedProfile.mbti || '-' }}</span>
             </div>
           </div>
 
           <!-- Bio -->
           <div class="modal-section">
-            <span class="section-label">Persona Bio</span>
-            <p class="section-bio">{{ selectedProfile.bio || 'No bio available' }}</p>
+            <span class="section-label">角色簡介</span>
+            <p class="section-bio">{{ selectedProfile.bio || '沒有角色簡介' }}</p>
           </div>
 
           <!-- Interested Topics -->
           <div class="modal-section" v-if="selectedProfile.interested_topics?.length">
-            <span class="section-label">Reality Seed Related Topics</span>
+            <span class="section-label">素材相關主題</span>
             <div class="topics-grid">
               <span 
                 v-for="topic in selectedProfile.interested_topics" 
@@ -584,25 +577,25 @@
 
           <!-- Detailed Persona -->
           <div class="modal-section" v-if="selectedProfile.persona">
-            <span class="section-label">Detailed Persona Background</span>
+            <span class="section-label">角色詳細背景</span>
 
             <!-- Persona Dimensions Overview -->
             <div class="persona-dimensions">
               <div class="dimension-card">
-                <span class="dim-title">Full Event Experience</span>
-                <span class="dim-desc">Complete behavioral trajectory in this event</span>
+                <span class="dim-title">事件經歷</span>
+                <span class="dim-desc">角色在這次事件中的行為</span>
               </div>
               <div class="dimension-card">
-                <span class="dim-title">Behavior Pattern Profile</span>
-                <span class="dim-desc">Experience summary and behavioral style preferences</span>
+                <span class="dim-title">行為模式</span>
+                <span class="dim-desc">經驗與行為偏好</span>
               </div>
               <div class="dimension-card">
-                <span class="dim-title">Unique Memory Imprint</span>
-                <span class="dim-desc">Memories formed from reality seeds</span>
+                <span class="dim-title">角色記憶</span>
+                <span class="dim-desc">依素材建立的記憶</span>
               </div>
               <div class="dimension-card">
-                <span class="dim-title">Social Relationship Network</span>
-                <span class="dim-desc">Individual connections and interaction graph</span>
+                <span class="dim-title">社交關係</span>
+                <span class="dim-desc">角色間的連結與互動</span>
               </div>
             </div>
 
@@ -618,8 +611,8 @@
     <!-- Bottom Info / Logs -->
     <div class="system-logs">
       <div class="log-header">
-        <span class="log-title">SYSTEM DASHBOARD</span>
-        <span class="log-id">{{ simulationId || 'NO_SIMULATION' }}</span>
+        <span class="log-title">處理紀錄</span>
+        <span class="log-id">{{ simulationId || '尚無模擬' }}</span>
       </div>
       <div class="log-content" ref="logContent">
         <div class="log-line" v-for="(log, idx) in systemLogs" :key="idx">
@@ -1086,7 +1079,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   background: #FAFAFA;
-  font-family: 'Space Grotesk', 'Noto Sans SC', system-ui, sans-serif;
+  font-family: 'Space Grotesk', 'Noto Sans TC', system-ui, sans-serif;
 }
 
 .scroll-container {
@@ -2164,7 +2157,7 @@ onUnmounted(() => {
 }
 
 .narrative-text {
-  font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
   font-size: 14px;
   color: #334155;
   line-height: 1.8;

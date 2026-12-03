@@ -8,7 +8,7 @@
           <!-- Report Header -->
           <div class="report-header-block">
             <div class="report-meta">
-              <span class="report-tag">Prediction Report</span>
+              <span class="report-tag">模擬結案報告</span>
               <span class="report-id">ID: {{ reportId || 'REF-2024-X92' }}</span>
             </div>
             <h1 class="main-title">{{ reportOutline.title }}</h1>
@@ -58,7 +58,7 @@
                       <path d="M12 2a10 10 0 0 1 10 10" stroke-width="4" stroke="#4B5563" stroke-linecap="round"></path>
                     </svg>
                   </div>
-                  <span class="loading-text">Generating {{ section.title }}...</span>
+                  <span class="loading-text">正在撰寫「{{ section.title }}」…</span>
                 </div>
               </div>
             </div>
@@ -72,7 +72,7 @@
             <div class="waiting-ring"></div>
             <div class="waiting-ring"></div>
           </div>
-          <span class="waiting-text">Waiting for Report Agent...</span>
+          <span class="waiting-text">等待報告助理…</span>
         </div>
       </div>
 
@@ -85,8 +85,8 @@
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
           </svg>
           <div class="action-bar-text">
-            <span class="action-bar-title">Interactive Tools</span>
-            <span class="action-bar-subtitle mono">{{ profiles.length }} agents available</span>
+            <span class="action-bar-title">互動工具</span>
+            <span class="action-bar-subtitle mono">{{ profiles.length }} 位可互動角色</span>
           </div>
         </div>
           <div class="action-bar-tabs">
@@ -98,7 +98,7 @@
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
               </svg>
-              <span>Chat with Report Agent</span>
+              <span>向報告助理提問</span>
             </button>
             <div class="agent-dropdown" v-if="profiles.length > 0">
               <button 
@@ -110,13 +110,13 @@
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                   <circle cx="12" cy="7" r="4"></circle>
                 </svg>
-                <span>{{ selectedAgent ? selectedAgent.username : 'Chat with any individual in the world' }}</span>
+                <span>{{ selectedAgent ? selectedAgent.username : '和任一模擬角色對話' }}</span>
                 <svg class="dropdown-arrow" :class="{ open: showAgentDropdown }" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
               </button>
               <div v-if="showAgentDropdown" class="dropdown-menu">
-                <div class="dropdown-header">Select Chat Target</div>
+                <div class="dropdown-header">選擇對話對象</div>
                 <div 
                   v-for="(agent, idx) in profiles" 
                   :key="idx"
@@ -126,7 +126,7 @@
                   <div class="agent-avatar">{{ (agent.username || 'A')[0] }}</div>
                   <div class="agent-info">
                     <span class="agent-name">{{ agent.username }}</span>
-                    <span class="agent-role">{{ agent.profession || 'Unknown profession' }}</span>
+                    <span class="agent-role">{{ agent.profession || '未設定職業' }}</span>
                   </div>
                 </div>
               </div>
@@ -141,7 +141,7 @@
                 <path d="M9 11l3 3L22 4"></path>
                 <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
               </svg>
-              <span>Send Survey to World</span>
+              <span>向模擬角色發送問卷</span>
             </button>
           </div>
         </div>
@@ -154,8 +154,8 @@
             <div class="tools-card-header">
               <div class="tools-card-avatar">R</div>
               <div class="tools-card-info">
-                <div class="tools-card-name">Report Agent - Chat</div>
-                <div class="tools-card-subtitle">Quick chat version of the report generation agent, with access to 4 professional tools and full MiroFish memory</div>
+                <div class="tools-card-name">報告助理對話</div>
+                <div class="tools-card-subtitle">可查詢模擬證據、摘要及角色訪談。</div>
               </div>
               <button class="tools-card-toggle" @click="showToolsDetail = !showToolsDetail">
                 <svg :class="{ 'is-expanded': showToolsDetail }" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
@@ -172,8 +172,8 @@
                     </svg>
                   </div>
                   <div class="tool-content">
-                    <div class="tool-name">InsightForge Deep Attribution</div>
-                    <div class="tool-desc">Aligns real-world seed data with simulation environment state, combining Global/Local Memory for cross-temporal deep attribution analysis</div>
+                    <div class="tool-name">InsightForge 深度分析</div>
+                    <div class="tool-desc">把來源素材與模擬行為對照，找出可能原因。</div>
                   </div>
                 </div>
                 <div class="tool-item tool-blue">
@@ -184,8 +184,8 @@
                     </svg>
                   </div>
                   <div class="tool-content">
-                    <div class="tool-name">PanoramaSearch Full Tracking</div>
-                    <div class="tool-desc">Graph-based breadth traversal algorithm that reconstructs event propagation paths and captures full information flow topology</div>
+                    <div class="tool-name">PanoramaSearch 事件追蹤</div>
+                    <div class="tool-desc">用圖譜追蹤事件如何傳播。</div>
                   </div>
                 </div>
                 <div class="tool-item tool-orange">
@@ -195,8 +195,8 @@
                     </svg>
                   </div>
                   <div class="tool-content">
-                    <div class="tool-name">QuickSearch Fast Retrieval</div>
-                    <div class="tool-desc">GraphRAG-based instant query interface with optimized indexing for fast extraction of specific node attributes and discrete facts</div>
+                    <div class="tool-name">QuickSearch 快速檢索</div>
+                    <div class="tool-desc">從圖譜找出指定人物、事件及關係。</div>
                   </div>
                 </div>
                 <div class="tool-item tool-green">
@@ -208,8 +208,8 @@
                     </svg>
                   </div>
                   <div class="tool-content">
-                    <div class="tool-name">InterviewSubAgent Virtual Interview</div>
-                    <div class="tool-desc">Autonomous interviews that conduct parallel multi-turn dialogues with simulated individuals, collecting unstructured opinion data and psychological states</div>
+                    <div class="tool-name">模擬角色訪談</div>
+                    <div class="tool-desc">向模擬角色提問，整理各角色的回答。</div>
                   </div>
                 </div>
               </div>
@@ -224,7 +224,7 @@
                 <div class="profile-card-name">{{ selectedAgent.username }}</div>
                 <div class="profile-card-meta">
                   <span v-if="selectedAgent.name" class="profile-card-handle">@{{ selectedAgent.name }}</span>
-                  <span class="profile-card-profession">{{ selectedAgent.profession || 'Unknown profession' }}</span>
+                  <span class="profile-card-profession">{{ selectedAgent.profession || '未設定職業' }}</span>
                 </div>
               </div>
               <button class="profile-card-toggle" @click="showFullProfile = !showFullProfile">
@@ -235,7 +235,7 @@
             </div>
             <div v-if="showFullProfile && selectedAgent.bio" class="profile-card-body">
               <div class="profile-card-bio">
-                <div class="profile-card-label">Bio</div>
+                <div class="profile-card-label">簡介</div>
                 <p>{{ selectedAgent.bio }}</p>
               </div>
             </div>
@@ -250,7 +250,7 @@
                 </svg>
               </div>
               <p class="empty-text">
-                {{ chatTarget === 'report_agent' ? 'Chat with Report Agent to dive deeper into report content' : 'Chat with simulated individuals to learn their perspectives' }}
+                {{ chatTarget === 'report_agent' ? '向報告助理追問內容和證據' : '和模擬角色對話，了解他的觀點' }}
               </p>
             </div>
             <div 
@@ -266,7 +266,7 @@
               <div class="message-content">
                 <div class="message-header">
                   <span class="sender-name">
-                    {{ msg.role === 'user' ? 'You' : (chatTarget === 'report_agent' ? 'Report Agent' : (selectedAgent?.username || 'Agent')) }}
+                    {{ msg.role === 'user' ? '你' : (chatTarget === 'report_agent' ? '報告助理' : (selectedAgent?.username || '模擬角色')) }}
                   </span>
                   <span class="message-time">{{ formatTime(msg.timestamp) }}</span>
                 </div>
@@ -292,7 +292,7 @@
             <textarea 
               v-model="chatInput"
               class="chat-input"
-              placeholder="Type your question..."
+              placeholder="輸入想問的問題…"
               @keydown.enter.exact.prevent="sendMessage"
               :disabled="isSending || (!selectedAgent && chatTarget === 'agent')"
               rows="1"
@@ -317,8 +317,8 @@
           <div class="survey-setup">
             <div class="setup-section">
               <div class="section-header">
-                <span class="section-title">Select Survey Targets</span>
-                <span class="selection-count">Selected {{ selectedAgents.size }} / {{ profiles.length }}</span>
+                <span class="section-title">選擇問卷對象</span>
+                <span class="selection-count">已選 {{ selectedAgents.size }} / {{ profiles.length }}</span>
               </div>
               <div class="agents-grid">
                 <label 
@@ -335,7 +335,7 @@
                   <div class="checkbox-avatar">{{ (agent.username || 'A')[0] }}</div>
                   <div class="checkbox-info">
                     <span class="checkbox-name">{{ agent.username }}</span>
-                    <span class="checkbox-role">{{ agent.profession || 'Unknown profession' }}</span>
+                    <span class="checkbox-role">{{ agent.profession || '未設定職業' }}</span>
                   </div>
                   <div class="checkbox-indicator">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3">
@@ -345,20 +345,20 @@
                 </label>
               </div>
               <div class="selection-actions">
-                <button class="action-link" @click="selectAllAgents">Select All</button>
+                <button class="action-link" @click="selectAllAgents">全選</button>
                 <span class="action-divider">|</span>
-                <button class="action-link" @click="clearAgentSelection">Clear</button>
+                <button class="action-link" @click="clearAgentSelection">清除</button>
               </div>
             </div>
 
             <div class="setup-section">
               <div class="section-header">
-                <span class="section-title">Survey Questions</span>
+                <span class="section-title">問卷題目</span>
               </div>
               <textarea 
                 v-model="surveyQuestion"
                 class="survey-input"
-                placeholder="Enter the question you want to ask all selected targets..."
+                placeholder="輸入要問所有選取角色的問題…"
                 rows="3"
               ></textarea>
             </div>
@@ -369,15 +369,15 @@
               @click="submitSurvey"
             >
               <span v-if="isSurveying" class="loading-spinner"></span>
-              <span v-else>Send Survey</span>
+              <span v-else>送出問卷</span>
             </button>
           </div>
 
           <!-- Survey Results -->
           <div v-if="surveyResults.length > 0" class="survey-results">
             <div class="results-header">
-              <span class="results-title">Survey Results</span>
-              <span class="results-count">{{ surveyResults.length }} responses</span>
+              <span class="results-title">問卷結果</span>
+              <span class="results-count">{{ surveyResults.length }} 則回覆</span>
             </div>
             <div class="results-list">
               <div 
@@ -389,7 +389,7 @@
                   <div class="result-avatar">{{ (result.agent_name || 'A')[0] }}</div>
                   <div class="result-info">
                     <span class="result-name">{{ result.agent_name }}</span>
-                    <span class="result-role">{{ result.profession || 'Unknown profession' }}</span>
+                    <span class="result-role">{{ result.profession || '未設定職業' }}</span>
                   </div>
                 </div>
                 <div class="result-question">
@@ -541,7 +541,7 @@ const selectAgent = (agent, idx) => {
 const formatTime = (timestamp) => {
   if (!timestamp) return ''
   try {
-    return new Date(timestamp).toLocaleTimeString('en-US', { 
+    return new Date(timestamp).toLocaleTimeString('zh-TW', {
       hour12: false, 
       hour: '2-digit', 
       minute: '2-digit'
@@ -729,7 +729,7 @@ const sendToAgent = async (message) => {
     const historyContext = chatHistory.value
       .filter(msg => msg.content !== message)
       .slice(-6)
-      .map(msg => `${msg.role === 'user' ? 'Questioner' : 'You'}: ${msg.content}`)
+      .map(msg => `${msg.role === 'user' ? 'Questioner' : '你'}: ${msg.content}`)
       .join('\n')
     prompt = `Here is our previous conversation:\n${historyContext}\n\nMy new question is: ${message}`
   }
@@ -738,7 +738,7 @@ const sendToAgent = async (message) => {
     simulation_id: props.simulationId,
     interviews: [{
       agent_id: selectedAgentIndex.value,
-      prompt: prompt
+      prompt: prompt + "\n請用台灣繁體中文及台灣用語回答。"
     }]
   })
   
@@ -818,7 +818,7 @@ const submitSurvey = async () => {
   try {
     const interviews = Array.from(selectedAgents.value).map(idx => ({
       agent_id: idx,
-      prompt: surveyQuestion.value.trim()
+      prompt: surveyQuestion.value.trim() + "\n請用台灣繁體中文及台灣用語回答。"
     }))
     
     const res = await interviewAgents({
@@ -974,7 +974,7 @@ watch(() => props.simulationId, (newId) => {
   display: flex;
   flex-direction: column;
   background: #F8F9FA;
-  font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
   overflow: hidden;
 }
 
@@ -1045,7 +1045,7 @@ watch(() => props.simulationId, (newId) => {
 .report-tag {
   background: #000000;
   color: #FFFFFF;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 700;
   padding: 4px 8px;
   letter-spacing: 0.05em;
@@ -1053,7 +1053,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .report-id {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -1170,7 +1170,7 @@ watch(() => props.simulationId, (newId) => {
 
 /* Generated Content */
 .generated-content {
-  font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+  font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.8;
   color: #374151;
@@ -1218,7 +1218,7 @@ watch(() => props.simulationId, (newId) => {
   padding: 12px;
   border-radius: 6px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
+  font-size:14px;
   overflow-x: auto;
   margin: 1em 0;
   border: 1px solid #E5E7EB;
@@ -1348,14 +1348,14 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .action-bar-title {
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #1F2937;
   letter-spacing: -0.01em;
 }
 
 .action-bar-subtitle {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
@@ -1376,7 +1376,7 @@ watch(() => props.simulationId, (newId) => {
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  font-size: 12px;
+  font-size:14px;
   font-weight: 500;
   color: #6B7280;
   background: #F3F4F6;
@@ -1460,7 +1460,7 @@ watch(() => props.simulationId, (newId) => {
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #6B7280;
   background: transparent;
@@ -1536,7 +1536,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .tools-card-subtitle {
-  font-size: 12px;
+  font-size:14px;
   color: #6B7280;
 }
 
@@ -1629,14 +1629,14 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .tool-name {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   color: #1F2937;
   margin-bottom: 4px;
 }
 
 .tool-desc {
-  font-size: 11px;
+  font-size:14px;
   color: #6B7280;
   line-height: 1.4;
   display: -webkit-box;
@@ -1691,7 +1691,7 @@ watch(() => props.simulationId, (newId) => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size:14px;
   color: #6B7280;
 }
 
@@ -1703,7 +1703,7 @@ watch(() => props.simulationId, (newId) => {
   padding: 2px 8px;
   background: #E5E7EB;
   border-radius: 4px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 500;
 }
 
@@ -1743,7 +1743,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .profile-card-label {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   color: #9CA3AF;
   text-transform: uppercase;
@@ -1760,7 +1760,7 @@ watch(() => props.simulationId, (newId) => {
 
 .profile-card-bio p {
   margin: 0;
-  font-size: 13px;
+  font-size:14px;
   line-height: 1.6;
   color: #4B5563;
 }
@@ -1772,7 +1772,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .selector-label {
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   color: #9CA3AF;
   text-transform: uppercase;
@@ -1790,7 +1790,7 @@ watch(() => props.simulationId, (newId) => {
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  font-size: 13px;
+  font-size:14px;
   font-weight: 500;
   color: #374151;
   background: #F9FAFB;
@@ -1842,7 +1842,7 @@ watch(() => props.simulationId, (newId) => {
 
 .dropdown-header {
   padding: 12px 16px 8px;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   color: #9CA3AF;
   text-transform: uppercase;
@@ -1884,7 +1884,7 @@ watch(() => props.simulationId, (newId) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   flex-shrink: 0;
   box-shadow: 0 2px 4px rgba(31, 41, 55, 0.1);
@@ -1899,7 +1899,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .agent-name {
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #1F2937;
   white-space: nowrap;
@@ -1908,7 +1908,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .agent-role {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
   white-space: nowrap;
   overflow: hidden;
@@ -2001,13 +2001,13 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .sender-name {
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   color: #374151;
 }
 
 .message-time {
-  font-size: 11px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
@@ -2197,13 +2197,13 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .setup-section .section-header .section-title {
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #374151;
 }
 
 .selection-count {
-  font-size: 12px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
@@ -2254,7 +2254,7 @@ watch(() => props.simulationId, (newId) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size:14px;
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -2271,7 +2271,7 @@ watch(() => props.simulationId, (newId) => {
 
 .checkbox-name {
   display: block;
-  font-size: 12px;
+  font-size:14px;
   font-weight: 600;
   color: #1F2937;
   white-space: nowrap;
@@ -2281,7 +2281,7 @@ watch(() => props.simulationId, (newId) => {
 
 .checkbox-role {
   display: block;
-  font-size: 10px;
+  font-size:14px;
   color: #9CA3AF;
   white-space: nowrap;
   overflow: hidden;
@@ -2324,7 +2324,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .action-link {
-  font-size: 12px;
+  font-size:14px;
   color: #6B7280;
   background: none;
   border: none;
@@ -2421,7 +2421,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .results-count {
-  font-size: 12px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
@@ -2474,7 +2474,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 .result-role {
-  font-size: 12px;
+  font-size:14px;
   color: #9CA3AF;
 }
 
@@ -2486,7 +2486,7 @@ watch(() => props.simulationId, (newId) => {
   background: #FFFFFF;
   border-radius: 8px;
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size:14px;
   color: #6B7280;
 }
 
@@ -2528,7 +2528,7 @@ watch(() => props.simulationId, (newId) => {
 }
 
 :deep(.md-h5) {
-  font-size: 13px;
+  font-size:14px;
   font-weight: 600;
   color: #6B7280;
   margin: 12px 0 6px 0;
@@ -2563,13 +2563,13 @@ watch(() => props.simulationId, (newId) => {
 
 :deep(.code-block code) {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
+  font-size:14px;
   color: #E5E7EB;
 }
 
 :deep(.inline-code) {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
+  font-size:14px;
   background: #F3F4F6;
   padding: 2px 6px;
   border-radius: 4px;
